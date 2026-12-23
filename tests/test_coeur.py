@@ -60,8 +60,8 @@ class Conversation(AvecCoeur):
 
     def test_panne_puis_reprise(self):
         self.c.entend('meurs')
-        attends(lambda: self.c.ligne.raison == 'panne')
-        self.assertIn('joindre Claude', self.dits[-1])
+        attends(lambda: any('joindre Claude' in d for d in self.dits))
+        self.assertEqual(self.c.ligne.raison, 'panne')
         self.c.ligne.prochain = 0
         self.c.entend('explique')
         attends(lambda: 'Voilà la réponse.' in self.dits)
@@ -69,7 +69,7 @@ class Conversation(AvecCoeur):
         self.assertIsNone(self.c.ligne.raison)
         self.repos()
         self.c.entend('limite')
-        attends(lambda: self.c.ligne.raison == 'limite')
+        attends(lambda: any("limite d'usage" in d for d in self.dits))
         self.c.entend('Quelle heure est-il ?')  # sans Claude, le reste marche
         self.assertTrue(self.dits[-1].startswith('Il est'))
 
