@@ -65,6 +65,7 @@ class Conversation(AvecCoeur):
         self.c.ligne.prochain = 0
         self.c.entend('explique')
         attends(lambda: 'Voilà la réponse.' in self.dits)
+        self.repos()
         self.assertIsNone(self.c.ligne.raison)
         self.repos()
         self.c.entend('limite')
