@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.venv/
+*.onnx
+*.wav
+*.log
+*.egg-info/
+node_modules/
+graphify-out/
+/captures/

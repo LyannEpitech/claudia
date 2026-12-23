@@ -1,0 +1,5 @@
+# Linux ou Windows, Python 3.12 ou plus recent. Tout tourne sur le processeur.
+# Le coeur, le dashboard et la bulle n ont besoin d aucune bibliotheque ; seule la voix en demande.
+faster-whisper==1.2.1
+piper-tts==1.9.1
+numpy>=2,<3

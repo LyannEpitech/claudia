@@ -1,0 +1,90 @@
+"""Outils donnes a Claude (serveur MCP, une ligne JSON par message). Ils ne font rien eux-memes : chaque appel part au coeur."""
+import json
+import os
+import sys
+
+from claudia import client
+
+T, N = {'type': 'string'}, {'type': 'number'}
+OUTILS = {}
+
+
+def outil(nom, description, requis=(), /, **champs):
+    OUTILS[nom] = {'name': nom, 'description': description, 'inputSchema': {'type': 'object', 'properties': champs, 'required': list(requis), 'additionalProperties': False}}
+
+
+outil('projets', 'Projets de la personne : nom, dossier, langages, état Git.')
+outil('projet_changer', 'Passe la conversation sur un autre projet.', ['nom'], nom=T)
+outil('projet_etat', 'État Git détaillé et commandes connues (tests, build, serveur) du projet actif ou d\'un autre.', nom=T)
+outil('lancer', "Lance une commande connue du projet : « tests », « construire », « serveur », « verifier », ou un nom exact donné par projet_etat. La sortie s'affiche en direct dans le dashboard. Renvoie le numéro d'exécution.", ['commande'], commande=T, projet=T)
+outil('attendre', "Attend la fin d'une exécution et renvoie son verdict et sa sortie.", ['id'], id={'type': 'integer'}, secondes=N)
+outil('arreter', 'Arrête une exécution.', ['id'], id={'type': 'integer'})
+outil('tache', "Confie un travail long à une session en arrière-plan, sur le projet actif ou un autre. La consigne doit se suffire à elle-même : objectif, fichiers, contraintes, ce qui prouve que c'est fini.", ['consigne'], consigne=T, projet=T)
+outil('noter', 'Ajoute une note.', ['texte'], texte=T)
+outil('notes', 'Liste les notes.')
+outil('rappel', 'Pose un rappel, dit à voix haute le moment venu. Donne dans_minutes, ou a (AAAA-MM-JJ HH:MM, heure locale).', ['texte'], texte=T, dans_minutes=N, a=T)
+outil('rappels', 'Liste les rappels à venir.')
+outil('retenir', 'Garde un fait ou une préférence pour toutes les conversations futures. Jamais un secret.', ['fait'], fait=T)
+outil('ouvrir', "Ouvre une adresse web, un dossier, un fichier dans l'éditeur, une application par son nom, ou « editeur » pour le projet.", ['quoi'], quoi=T)
+outil('presse_papiers', 'Lit le presse-papiers, ou y copie un texte avec copier.', copier=T)
+outil('voir_ecran', "Image de l'écran, maintenant. Seulement si la question porte sur ce qui est affiché.")
+outil('montrer', 'Ouvre une page du dashboard.', ['vue'], vue={'type': 'string', 'enum': ['accueil', 'projets', 'taches', 'agenda', 'activite', 'reglages']})
+
+
+def appelle(nom, a):
+    r = client.demande('/api/outil', {'nom': nom, 'a': a, 'origine': os.environ.get('CLAUDIA_ORIGINE', 'conversation')}, 300)
+    if r is None:
+        raise OSError('le cœur de Claudia ne répond pas')
+    if 'erreur' in r:
+        raise ValueError(r['erreur'])
+    return r['r']
+
+
+def traite(m, appelle=appelle):
+    "Reponse a un message, ou None pour une notification."
+    n, i = m.get('method'), m.get('id')
+    if i is None:
+        return None
+    if n == 'initialize':
+        r = {'protocolVersion': (m.get('params') or {}).get('protocolVersion', '2025-06-18'), 'capabilities': {'tools': {}}, 'serverInfo': {'name': 'claudia', 'version': '1'}}
+    elif n == 'ping':
+        r = {}
+    elif n == 'tools/list':
+        r = {'tools': list(OUTILS.values())}
+    elif n == 'tools/call':
+        q = m.get('params') or {}
+        if q.get('name') not in OUTILS:
+            return {'jsonrpc': '2.0', 'id': i, 'error': {'code': -32602, 'message': 'outil inconnu'}}
+        try:
+            x = appelle(q['name'], q.get('arguments') or {})
+            r = {'content': x if isinstance(x, list) else [{'type': 'text', 'text': str(x)}]}
+        except Exception as e:
+            r = {'content': [{'type': 'text', 'text': f'échec : {e}'[:500]}], 'isError': True}
+    else:
+        return {'jsonrpc': '2.0', 'id': i, 'error': {'code': -32601, 'message': 'méthode inconnue'}}
+    return {'jsonrpc': '2.0', 'id': i, 'result': r}
+
+
+def main():
+    from concurrent.futures import ThreadPoolExecutor
+    import threading
+    verrou, sortie = threading.Lock(), sys.stdout.buffer
+
+    def fait(m):
+        r = traite(m)
+        if r:
+            with verrou:
+                sortie.write((json.dumps(r, ensure_ascii=False) + '\n').encode('utf8'))
+                sortie.flush()
+
+    with ThreadPoolExecutor(8) as x:
+        for ligne in sys.stdin.buffer:
+            try:
+                m = json.loads(ligne)
+            except ValueError:
+                continue
+            x.submit(fait, m)
+
+
+if __name__ == '__main__':
+    main()

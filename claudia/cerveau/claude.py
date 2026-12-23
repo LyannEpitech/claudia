@@ -1,0 +1,195 @@
+"""Une session Claude Code permanente, reliee par des lignes JSON : une question entre, le texte sort au fil de l'ecriture.
+
+Elle utilise l'installation et la connexion Claude Code de la personne (« claude auth login »), jamais une cle API.
+Les reglages, hooks et autorisations de Claude Code ne sont pas charges : chaque outil passe par claudia.cerveau.droits."""
+import glob
+import json
+import os
+import queue
+import re
+import shutil
+import subprocess
+import threading
+import time
+from pathlib import Path
+
+from claudia import config, systeme
+from claudia.systeme import SANS_FENETRE
+
+OUTILS = 'Bash,Read,Edit,Write,NotebookEdit,Glob,Grep,WebSearch,WebFetch,Task'
+
+
+def programme():
+    "Chemin du programme claude : CLAUDIA_CLAUDE, le PATH, l'installation habituelle, sinon celui de l'application Claude."
+    x = os.environ.get('CLAUDIA_CLAUDE') or shutil.which('claude')
+    if x:
+        return x
+    L = [str(Path.home() / '.local' / 'bin' / ('claude.exe' if systeme.WINDOWS else 'claude'))]
+    if systeme.WINDOWS:
+        motif = os.path.join('Claude', 'claude-code', '*', '*', 'claude.exe')
+        for base in (os.environ.get('APPDATA', ''), os.path.join(os.environ.get('LOCALAPPDATA', ''), 'Packages', 'Claude_*', 'LocalCache', 'Roaming')):
+            L += sorted(glob.glob(os.path.join(base, motif)), key=lambda p: [int(n) for n in re.findall(r'\d+', Path(p).parts[-3])], reverse=True)
+    return next((p for p in L if os.path.exists(p)), None)
+
+
+def environnement():
+    "Sans cle API ni reglage herite d'une autre session Claude : seule la connexion de la personne peut servir."
+    return {k: v for k, v in os.environ.items() if not k.upper().startswith(('ANTHROPIC_', 'CLAUDE_', 'CLAUDECODE'))}
+
+
+def connecte(exe=None):
+    "Vrai, faux, ou None si le programme claude est introuvable."
+    exe = exe or programme()
+    if not exe:
+        return None
+    try:
+        r = subprocess.run([exe, 'auth', 'status'], capture_output=True, text=True, encoding='utf8', errors='replace', timeout=30, env=environnement(), creationflags=SANS_FENETRE)
+        return bool(json.loads(r.stdout).get('loggedIn'))
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return False
+
+
+def serveurs_perso():
+    "Serveurs MCP que la personne a installes dans Claude Code."
+    try:
+        S = json.loads((Path.home() / '.claude.json').read_text(encoding='utf8')).get('mcpServers')
+        return S if isinstance(S, dict) else {}
+    except (OSError, ValueError, AttributeError):
+        return {}
+
+
+def regles():
+    """Claude Code accepte seul les simples lectures, sans poser de question. Ces regles l'obligent a en poser une pour les secrets d'un projet,
+    et lui ferment les fichiers de Claudia (« // » : chemin complet)."""
+    d = '//' + config.DONNEES.as_posix().lstrip('/')
+    prives = ('app.json*', 'reglages.json*', 'services.json*', 'claudia.db*', '*.log', 'sessions/**')
+    return {'permissions': {'deny': [f'{o}({d}/{p})' for p in prives for o in ('Read', 'Edit')],
+                            'ask': [f'Read({p})' for p in ('**/.env', '**/.env.*', '**/.netrc', '**/id_rsa', '**/id_ed25519', '~/.ssh/**', '~/.aws/**', '~/.gnupg/**')]
+                            + [f'Bash(*{m}*)' for m in ('.env', '.ssh', '.aws', '.gnupg', '.netrc', 'id_rsa', 'id_ed25519')] if config.lis('garde') else []}}  # droits.py trie ensuite
+
+
+def commande(exe, consignes, modele, effort, origine):
+    d = Path(config.chemin('sessions'))
+    d.mkdir(exist_ok=True)
+    env = {k: v for k, v in os.environ.items() if k.startswith('CLAUDIA_')}
+    S = {'claudia': {'command': systeme.python(), 'args': ['-m', 'claudia.cerveau.outils'], 'env': {**env, 'CLAUDIA_ORIGINE': origine, 'PYTHONPATH': str(config.RACINE), 'PYTHONIOENCODING': 'utf-8'}}}
+    perso = serveurs_perso()
+    S.update({n: perso[n] for n in config.lis('mcp') if n in perso and n != 'claudia'})
+    nom = re.sub(r'\W', '_', origine)
+    f, g = d / f'{nom}.mcp.json', d / f'{nom}.md'
+    f.touch(mode=0o600)
+    f.write_text(json.dumps({'mcpServers': S}), encoding='utf8')
+    g.write_text(consignes, encoding='utf8')
+    return [exe, '-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--model', modele, '--effort', effort,
+            '--append-system-prompt-file', str(g), '--tools', OUTILS, '--strict-mcp-config', '--mcp-config', str(f), '--permission-mode', 'default', '--permission-prompt-tool', 'stdio',
+            '--settings', json.dumps(regles()), '--setting-sources', '', '--no-session-persistence', '--disable-slash-commands']
+
+
+class Session:
+    """Le processus Claude. Les evenements utiles arrivent dans la file :
+    ('texte', x), ('outil', {id, nom}), ('usage', {id, nom, entree}), ('retour', {id, ok}), ('message', None), ('fin', resultat), ('mort', raison).
+    demande_droit(outil, entree, repond) est appele pour chaque outil qui demande un accord ; il renvoie un numero de question ou None."""
+
+    def __init__(self, dossier, cmd, demande_droit, journal=lambda m: None, annule=lambda i: None):
+        self.dossier, self.journal, self.demande_droit, self.annule = str(dossier), journal, demande_droit, annule
+        self.file, self.tours, self.infos, self.questions, self.ecrit = queue.Queue(), 0, {}, {}, threading.Lock()
+        self.erreurs = open(config.chemin('claude-erreurs.log'), 'a', encoding='utf8')
+        self.p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self.erreurs, cwd=self.dossier, env=environnement(), creationflags=SANS_FENETRE)
+        threading.Thread(target=self._lit, daemon=True).start()
+
+    def vivante(self):
+        return self.p.poll() is None
+
+    def _envoie(self, d):
+        with self.ecrit:
+            self.p.stdin.write((json.dumps(d, ensure_ascii=False) + '\n').encode('utf8'))
+            self.p.stdin.flush()
+
+    def demande(self, texte, images=()):
+        "images : [(type, donnees en base64)]"
+        self.tours += 1
+        c = [{'type': 'image', 'source': {'type': 'base64', 'media_type': m, 'data': b}} for m, b in images] + [{'type': 'text', 'text': texte}] if images else texte
+        self._envoie({'type': 'user', 'message': {'role': 'user', 'content': c}, 'parent_tool_use_id': None})
+
+    def interrompt(self):
+        for i in list(self.questions.values()):
+            self.annule(i)
+        self.questions.clear()
+        self._envoie({'type': 'control_request', 'request_id': f'stop-{time.time_ns()}', 'request': {'subtype': 'interrupt'}})
+
+    def ferme(self):
+        for i in list(self.questions.values()):
+            self.annule(i)
+        try:
+            self.p.stdin.close()
+            self.p.wait(1.5)
+        except (OSError, ValueError, subprocess.TimeoutExpired):
+            systeme.tue(self.p.pid)
+            try:
+                self.p.wait(3)
+            except subprocess.TimeoutExpired:
+                pass
+        self.erreurs.close()
+
+    def _droit(self, e):
+        rid, r = e['request_id'], e.get('request') or {}
+        if r.get('subtype') != 'can_use_tool':
+            return self._envoie({'type': 'control_response', 'response': {'subtype': 'error', 'request_id': rid, 'error': 'non pris en charge'}})
+        entree = r.get('input') or {}
+
+        def repond(accord, raison, decision):
+            self.questions.pop(rid, None)
+            self.file.put(('decision', {'id': r.get('tool_use_id'), 'decision': decision}))
+            x = {'behavior': 'allow', 'updatedInput': entree} if accord else {'behavior': 'deny', 'message': raison}
+            try:
+                self._envoie({'type': 'control_response', 'response': {'subtype': 'success', 'request_id': rid, 'response': x}})
+            except (OSError, ValueError):
+                pass  # session deja fermee
+        i = self.demande_droit(r.get('tool_name', ''), entree, repond)
+        if i is not None:
+            self.questions[rid] = i
+
+    def _lit(self):
+        for ligne in self.p.stdout:
+            try:
+                e = json.loads(ligne)
+                self._evenement(e)
+            except (ValueError, KeyError, TypeError, OSError) as x:
+                self.journal(f'ligne de Claude ignoree : {x!r}')
+        self.p.stdout.close()
+        self.file.put(('mort', f'code {self.p.wait()}'))
+
+    def _evenement(self, e):
+        t = e.get('type')
+        if t == 'stream_event':
+            v = e.get('event') or {}
+            if e.get('parent_tool_use_id'):
+                return  # un sous-agent parle a Claude, pas a la personne
+            if v.get('type') == 'content_block_delta' and (v.get('delta') or {}).get('type') == 'text_delta':
+                self.file.put(('texte', v['delta']['text']))
+            elif v.get('type') == 'content_block_start' and (v.get('content_block') or {}).get('type') == 'tool_use':
+                self.file.put(('outil', {'id': v['content_block'].get('id'), 'nom': v['content_block'].get('name', '')}))
+            elif v.get('type') == 'message_stop':
+                self.file.put(('message', None))
+        elif t == 'control_request':
+            self._droit(e)
+        elif t == 'control_cancel_request':
+            i = self.questions.pop(e.get('request_id'), None)
+            if i is not None:
+                self.annule(i)
+        elif t in ('assistant', 'user'):
+            c = (e.get('message') or {}).get('content')
+            for b in c if isinstance(c, list) else ():
+                if b.get('type') == 'tool_use':
+                    self.file.put(('usage', {'id': b.get('id'), 'nom': b.get('name', ''), 'entree': b.get('input') or {}}))
+                elif b.get('type') == 'tool_result':
+                    self.file.put(('retour', {'id': b.get('tool_use_id'), 'ok': not b.get('is_error')}))
+        elif t == 'system' and e.get('subtype') == 'init':
+            self.infos = {'modele': e.get('model'), 'outils': len(e.get('tools') or []), 'serveurs': {s.get('name'): s.get('status') for s in e.get('mcp_servers') or []}}
+            for n, etat in self.infos['serveurs'].items():
+                if etat not in ('connected', 'pending'):
+                    self.journal(f'erreur serveur MCP {n} : {etat}')
+        elif t == 'system' and e.get('subtype') == 'api_retry':
+            self.journal(f"nouvel essai {e.get('attempt')}, {e.get('error')}")
+        elif t == 'result':
+            self.file.put(('fin', e))

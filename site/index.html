@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Claudia, l'assistante vocale qui travaille dans tes projets</title>
+<meta name="description" content="Parle à Claudia : elle lance tes tests, corrige ton code, garde tes rappels et demande avant l'irréversible. Voix traitée sur ton PC, Linux et Windows.">
+<meta property="og:title" content="Claudia, l'assistante vocale qui travaille dans tes projets">
+<meta property="og:description" content="Elle lance tes tests, corrige ton code et demande avant l'irréversible.">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="fr_FR">
+<meta name="theme-color" content="#12131f">
+<link rel="icon" href="icone.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="page.js"></script>
+</head>
+<body>
+<a class="saut" href="#contenu">Aller au contenu</a>
+<div class="nuit">
+  <header class="large">
+    <a class="marque" href="#"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 16h4l3-7 5 15 5-19 4 11h5"/></svg>Claudia</a>
+    <nav aria-label="Sections"><a href="#ordres">Ce qu'elle fait</a><a href="#accord">Permissions</a><a href="#prive">Vie privée</a><a class="b" href="#installer">Installer</a></nav>
+  </header>
+  <main id="contenu">
+    <section class="ouverture large">
+      <h1><span>Garde les mains sur le code.</span> <span>Dis‑lui le reste.</span></h1>
+      <p>Claudia est une assistante vocale pour ton ordinateur. Elle connaît tes projets, lance leurs tests, corrige, cherche, prend tes notes. Et elle te répond à voix haute.</p>
+      <div class="ligne"><a class="b plein" href="#installer">Installer Claudia</a><span>Linux et Windows. Gratuit, code ouvert (GPL-3), avec ton abonnement Claude.</span></div>
+    </section>
+    <section class="scene" aria-label="Démonstration">
+      <canvas id="onde" aria-hidden="true"></canvas>
+      <div class="large">
+        <div class="onglets" role="group" aria-label="Choisir un exemple"></div>
+        <ol id="dialogue" aria-live="polite"></ol>
+        <p class="legende">Démonstration écrite d'avance. Les délais sont ceux d'un échange courant.</p>
+      </div>
+    </section>
+  </main>
+</div>
+
+<section id="ordres" class="large">
+  <h2>Une phrase suffit</h2>
+  <p class="chapeau">Les ordres simples partent tout de suite, sans passer par Claude. Le reste lui est confié, dans le dossier du projet en cours.</p>
+  <div class="table"><table>
+    <thead><tr><th scope="col">Tu dis</th><th scope="col">Elle fait</th><th scope="col">Qui répond</th></tr></thead>
+    <tbody>
+      <tr><td>« Claudia, lance les tests »</td><td>Trouve la commande du projet, montre la sortie en direct, dit combien ont échoué</td><td>Immédiat</td></tr>
+      <tr><td>« Pourquoi celui-là échoue ? Corrige-le »</td><td>Lit le code, le modifie, relance les tests, te dit ce qui a changé</td><td>Claude</td></tr>
+      <tr><td>« Passe sur le projet boutique »</td><td>Change de projet et t'en donne l'état : branche, fichiers modifiés, commits à pousser</td><td>Immédiat</td></tr>
+      <tr><td>« Refais la page de paiement en arrière-plan »</td><td>Ouvre une session à part. Tu continues à lui parler, elle te prévient à la fin</td><td>Claude</td></tr>
+      <tr><td>« Rappelle-moi dans vingt minutes d'appeler Élodie »</td><td>Pose le rappel, qui survit à un redémarrage</td><td>Immédiat</td></tr>
+      <tr><td>« Qu'est-ce qui cloche sur mon écran ? »</td><td>Regarde une capture, prise à cet instant et aussitôt effacée du disque</td><td>Claude</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="accord" class="bande"><div class="large deux">
+  <div>
+    <h2>Elle agit. Tu gardes le dernier mot.</h2>
+    <p class="chapeau">Choisis ce qu'elle peut faire seule. Quand elle demande, réponds « oui » ou « non », à la voix ou d'un clic.</p>
+    <fieldset class="modes"><legend>Essaie : « Claudia, supprime les vieux journaux »</legend>
+      <label><input type="radio" name="mode" value="libre" checked><b>Libre</b><span>Elle agit, sauf si c'est difficile à annuler</span></label>
+      <label><input type="radio" name="mode" value="demander"><b>Demander</b><span>Elle demande avant chaque modification</span></label>
+      <label><input type="radio" name="mode" value="lecture"><b>Lecture seule</b><span>Elle lit et propose, rien ne change</span></label>
+    </fieldset>
+  </div>
+  <div id="reponse" class="carte" aria-live="polite"></div>
+</div></section>
+
+<section class="large" id="tableau">
+  <h2>Un dashboard pour tout voir</h2>
+  <p class="chapeau">La conversation, tes projets, les tâches de fond, et l'historique de tout ce que Claude a lu, lancé ou modifié. Il s'ouvre dans ton navigateur et n'est joignable que depuis ton PC.</p>
+  <picture><source srcset="dashboard-sombre.webp" media="(prefers-color-scheme: dark)"><img src="dashboard.webp" width="1320" height="860" loading="lazy" alt="Le dashboard de Claudia : une conversation où elle demande l'accord pour modifier un fichier, avec la différence affichée"></picture>
+</section>
+
+<section id="prive" class="large">
+  <h2>Ce qui reste chez toi, ce qui part</h2>
+  <div class="deux egal">
+    <div><h3>Sur ton PC</h3><ul>
+      <li>Ta voix : le son est transcrit sur place, jamais enregistré ni envoyé</li>
+      <li>Sa voix, calculée sur place elle aussi</li>
+      <li>Tes notes, rappels, réglages et l'historique</li>
+      <li>Les ordres immédiats, qui marchent sans Internet</li></ul></div>
+    <div><h3>Chez Anthropic</h3><ul>
+      <li>Le texte de tes demandes et les fichiers que Claude lit pour y répondre, avec ton propre compte Claude Code</li>
+      <li>Ce qu'elle retient de toi, que tu peux relire et modifier</li>
+      <li>Une image de l'écran, seulement si ta question en a besoin</li></ul>
+      <p>Aucun autre service, aucune statistique d'usage, aucune clé à fournir.</p></div>
+  </div>
+</section>
+
+<section id="installer" class="bande"><div class="large">
+  <h2>Installer</h2>
+  <p class="chapeau">Il te faut Python 3.12 ou plus récent, Git, et Claude Code connecté à ton compte. Chaque téléchargement est annoncé avec sa taille, et attend ton accord.</p>
+  <div class="onglets" role="group" aria-label="Système"><button aria-pressed="true" data-os="linux">Linux</button><button aria-pressed="false" data-os="windows">Windows</button></div>
+  <div class="code"><pre data-pour="linux"><code>git clone https://github.com/LyannEpitech/claudia
+cd claudia
+./scripts/installer.sh</code></pre><pre data-pour="windows" hidden><code>git clone https://github.com/LyannEpitech/claudia
+cd claudia
+powershell -ExecutionPolicy Bypass -File scripts\installer.ps1</code></pre><button class="b" id="copier">Copier</button></div>
+  <p>Environ 1 Go au total avec la voix et la transcription. Tu peux aussi t'en passer et n'utiliser que le dashboard.</p>
+</div></section>
+
+<section class="large questions">
+  <h2>Bon à savoir</h2>
+  <details><summary>Est-ce qu'elle écoute en permanence ?</summary><p>Non, sauf si tu l'actives. Le micro est fermé au départ : tu parles avec un bouton ou une touche. Si tu actives le mot « Claudia », le micro reste ouvert et le son est analysé sur ton PC. Ce qui ne s'adresse pas à elle est oublié aussitôt.</p></details>
+  <details><summary>Est-ce que ça consomme mon abonnement Claude ?</summary><p>Oui, pour tout ce que Claude traite. Les ordres immédiats ne consomment rien. Tu choisis le modèle et le temps de réflexion dans les réglages.</p></details>
+  <details><summary>Le mode libre est-il sans risque ?</summary><p>Non. La demande d'accord avant l'irréversible reconnaît les commandes courantes, comme supprimer, pousser ou publier. C'est un filet contre une phrase mal comprise, pas une protection absolue. Travaille dans des projets suivis par Git.</p></details>
+  <details><summary>Quelles langues parle-t-elle ?</summary><p>Français et anglais, pour la voix comme pour le dashboard.</p></details>
+  <details><summary>Et sous Wayland ?</summary><p>Tout marche, sauf la touche « parler » globale, que Wayland réserve au bureau. Associe un raccourci clavier de ton bureau à la commande <code>claudia parler</code>.</p></details>
+</section>
+
+<footer class="large"><span class="marque"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 16h4l3-7 5 15 5-19 4 11h5"/></svg>Claudia</span><p>Projet indépendant sous licence GPL-3. Claude et Claude Code sont des produits d'Anthropic, qui n'est pas lié à ce projet.</p></footer>
+</body>
+</html>

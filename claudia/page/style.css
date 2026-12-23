@@ -1,0 +1,201 @@
+:root {
+  color-scheme: light dark;
+  --fond: light-dark(#f4f5fa, #12131f);
+  --carte: light-dark(#ffffff, #1b1d2d);
+  --creux: light-dark(#e9ebf4, #0c0d17);
+  --trait: light-dark(#d9dcea, #2d3048);
+  --encre: light-dark(#12131f, #eef0fb);
+  --doux: light-dark(#575c78, #a3a8c6);
+  --cobalt: light-dark(#3346ff, #8c98ff);
+  --plein: #3346ff;
+  --voix: light-dark(#c9225a, #ff7ba3);
+  --bon: light-dark(#0f7a4f, #4fd39c);
+  --mal: light-dark(#c02a2a, #ff8a80);
+  --garde: light-dark(#8a5a00, #ffc14d);
+  --garde-fond: light-dark(#fff3d6, #2f2612);
+  --plus: light-dark(#dcf5e8, #12301f);
+  --moins: light-dark(#fde4e4, #3a1a1d);
+  --mono: ui-monospace, "Cascadia Code", "JetBrains Mono", "Ubuntu Mono", Menlo, Consolas, monospace;
+  --r: 14px;
+}
+:root[data-theme=clair] { color-scheme: light }
+:root[data-theme=sombre] { color-scheme: dark }
+* { box-sizing: border-box; margin: 0 }
+html { height: 100%; -webkit-text-size-adjust: 100% }
+body { height: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr); background: var(--fond); color: var(--encre); font: 15px/1.5 "Ubuntu", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif }
+button, input, textarea, select { font: inherit; color: inherit }
+a { color: var(--cobalt) }
+:focus-visible { outline: 2px solid var(--cobalt); outline-offset: 2px }
+h1 { font-size: 22px; line-height: 1.2; letter-spacing: -.01em }
+h2 { font-size: 15px; line-height: 1.3 }
+code, pre, .mono { font-family: var(--mono); font-size: .9em }
+[hidden] { display: none !important }
+.saut { position: absolute; left: -999px }
+.saut:focus { left: 12px; top: 12px; z-index: 9; background: var(--carte); padding: 8px 14px }
+.doux { color: var(--doux) }
+.petit { font-size: 13px }
+.droite { margin-left: auto }
+.coupe { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0 }
+.ligne { display: flex; align-items: center; gap: 10px; flex-wrap: wrap }
+.pile { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-content: start }
+
+/* --- haut */
+#haut { display: flex; align-items: center; gap: 22px; padding: 0 20px; min-height: 60px; border-bottom: 1px solid var(--trait); background: var(--carte) }
+.marque { display: flex; align-items: center; gap: 9px; color: inherit; text-decoration: none; font-size: 17px }
+.marque svg { width: 26px; fill: none; stroke: var(--cobalt); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round }
+#nav { display: flex; gap: 2px; align-self: stretch; overflow-x: auto; scrollbar-width: none }
+#nav a { display: flex; align-items: center; gap: 7px; padding: 0 12px; color: var(--doux); text-decoration: none; white-space: nowrap; border-bottom: 2px solid transparent; border-top: 2px solid transparent }
+#nav a:hover { color: var(--encre) }
+#nav a[aria-current] { color: var(--encre); border-bottom-color: var(--plein); font-weight: 600 }
+#nav svg { display: none }
+.pastille { min-width: 19px; padding: 0 5px; border-radius: 10px; background: var(--plein); color: #fff; font-size: 12px; line-height: 19px; text-align: center; font-weight: 600 }
+#cadran { margin-left: auto; display: flex; gap: 8px; align-items: center }
+
+/* --- boutons et champs */
+.b { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 36px; padding: 6px 14px; border: 1px solid var(--trait); border-radius: 10px; background: var(--carte); cursor: pointer; text-decoration: none; color: inherit }
+.b:hover { border-color: var(--doux) }
+.b:disabled { opacity: .5; cursor: default }
+.b.fort { background: var(--plein); border-color: var(--plein); color: #fff; font-weight: 600 }
+.b.fort:hover { background: #2234e0 }
+.b.mal { color: var(--mal) }
+.b.nu { border-color: transparent; background: none; color: var(--doux); padding: 6px 9px }
+.b.nu:hover { color: var(--encre); background: var(--creux) }
+.b svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round }
+input[type=text], input[type=number], input[type=datetime-local], textarea, select { width: 100%; min-height: 38px; padding: 7px 11px; border: 1px solid var(--trait); border-radius: 10px; background: var(--carte) }
+textarea { resize: vertical; line-height: 1.5 }
+#cadran select { width: auto; max-width: 190px; min-height: 36px; padding: 5px 8px }
+
+/* --- cadre des pages */
+#vue { overflow: auto; outline: 0; scrollbar-width: thin }
+.page { max-width: 1060px; margin: 0 auto; padding: 28px 24px 60px }
+.page > .tete { display: flex; align-items: end; gap: 14px; flex-wrap: wrap; margin-bottom: 20px }
+.page > .tete p { color: var(--doux); flex-basis: 100% }
+.carte { background: var(--carte); border: 1px solid var(--trait); border-radius: var(--r); padding: 16px 18px; min-width: 0 }
+.vide { padding: 26px 18px; color: var(--doux); text-align: center; border: 1px dashed var(--trait); border-radius: var(--r) }
+
+/* --- accueil */
+.accueil { height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 310px }
+.fil { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; min-height: 0 }
+.dits { overflow: auto; padding: 26px 24px 12px; scrollbar-width: thin; overflow-anchor: none }
+.dits > * { max-width: 720px; margin: 0 auto 18px }
+.dit { overflow-wrap: anywhere }
+.dit.toi { width: fit-content; max-width: min(560px, 88%); margin-right: max(0px, calc((100% - 720px) / 2)); padding: 9px 15px; background: var(--creux); border-radius: 16px 16px 4px 16px; white-space: pre-wrap }
+.dit.claudia > * + * { margin-top: 9px }
+.dit time { display: block; font-size: 12px; color: var(--doux); margin-bottom: 2px }
+.dit h3 { font-size: 14px; margin-top: 14px }
+.dit pre { background: var(--creux); padding: 11px 13px; border-radius: 10px; overflow: auto; position: relative }
+.dit :not(pre) > code { background: var(--creux); padding: 1px 5px; border-radius: 5px }
+.dit ul { padding-left: 20px }
+.dit dl { display: grid; grid-template-columns: fit-content(38%) minmax(0, 1fr); border-top: 1px solid var(--trait) }
+.dit dl > * { padding: 6px 14px 6px 0; border-bottom: 1px solid var(--trait) }
+.dit dt { color: var(--doux) }
+.jour { text-align: center; font-size: 12.5px; color: var(--doux) }
+.outils { display: flex; gap: 6px; flex-wrap: wrap; font-size: 12.5px; color: var(--doux) }
+.outils span { padding: 1px 8px; border: 1px solid var(--trait); border-radius: 8px }
+.pied { padding: 0 24px 18px }
+.pied > * { max-width: 720px; margin: 0 auto }
+.onde { display: flex; align-items: center; gap: 14px; height: 46px; color: var(--doux); font-size: 13.5px }
+.onde canvas { flex: 1; height: 46px; min-width: 0 }
+.saisie { background: var(--carte); border: 1px solid var(--trait); border-radius: 18px; padding: 8px }
+.saisie:focus-within { border-color: var(--cobalt) }
+.saisie.depose { border: 2px dashed var(--cobalt) }
+.saisie textarea { border: 0; background: none; outline: 0; resize: none; min-height: 40px; max-height: 220px; padding: 8px 10px; field-sizing: content }
+.parler[aria-pressed=true] { background: var(--voix); border-color: var(--voix); color: light-dark(#fff, #12131f) }
+.vignettes { display: flex; gap: 8px; padding: 4px 8px }
+.vignettes button { padding: 0; border: 1px solid var(--trait); border-radius: 8px; overflow: hidden; cursor: pointer; background: none; height: 54px }
+.vignettes img { height: 52px; display: block }
+.cote { grid-template-columns: minmax(0, 1fr); border-left: 1px solid var(--trait); padding: 22px 20px; overflow: auto; display: grid; gap: 26px; align-content: start; background: light-dark(#fafbfe, #151726) }
+.cote h2 { margin-bottom: 9px }
+.cote li { padding: 8px 0; border-top: 1px solid var(--trait); list-style: none }
+.cote ul { padding: 0 }
+.cote li > a { color: inherit; text-decoration: none; display: block }
+.accroche { padding-top: min(12vh, 90px) }
+.accroche h1 { font-size: 30px; letter-spacing: -.02em; margin-bottom: 8px }
+.exemples { display: grid; gap: 0; margin-top: 22px }
+.exemples button { text-align: left; border: 0; border-top: 1px solid var(--trait); background: none; padding: 11px 4px; cursor: pointer }
+.exemples button:hover { color: var(--cobalt) }
+.exemples button:last-child { border-bottom: 1px solid var(--trait) }
+
+/* --- permission */
+.permission { background: var(--garde-fond); border: 1px solid var(--garde); border-radius: var(--r); padding: 15px 17px; display: grid; gap: 11px }
+.permission h2 { font-size: 17px }
+.permission pre { max-height: 240px; overflow: auto; background: var(--carte); border-radius: 9px; padding: 9px 12px; white-space: pre-wrap; overflow-wrap: anywhere }
+.bandeau { max-width: 720px; margin: 0 auto 12px; padding: 11px 15px; border-radius: 12px; background: var(--garde-fond); color: var(--garde) }
+
+/* --- etats */
+.etat { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; white-space: nowrap }
+.etat::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor }
+.etat.bon { color: var(--bon) } .etat.mal { color: var(--mal) } .etat.cours { color: var(--cobalt) } .etat.garde { color: var(--garde) } .etat.nul { color: var(--doux) }
+.etat.cours::before { animation: pouls 1.4s ease-in-out infinite }
+@keyframes pouls { 50% { opacity: .25 } }
+
+/* --- projets */
+.projets { display: grid; grid-template-columns: 300px minmax(0, 1fr); height: 100% }
+.liste { border-right: 1px solid var(--trait); overflow: auto; padding: 16px 12px; scrollbar-width: thin }
+.liste input { margin-bottom: 10px }
+.liste button.p { display: block; width: 100%; text-align: left; border: 0; background: none; border-radius: 10px; padding: 9px 11px; cursor: pointer }
+.liste button.p:hover { background: var(--creux) }
+.liste button.p[aria-current] { background: var(--carte); box-shadow: inset 0 0 0 1px var(--trait) }
+.fiche { overflow: auto; padding: 26px 28px 60px; scrollbar-width: thin }
+.fiche > * { max-width: 860px }
+.commandes { display: flex; flex-wrap: wrap; gap: 8px }
+.fichiers { list-style: none; padding: 0 }
+.fichiers button { display: flex; gap: 10px; width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid var(--trait); padding: 7px 2px; cursor: pointer }
+.fichiers button:hover { color: var(--cobalt) }
+.signe { width: 16px; font-family: var(--mono); font-weight: 700; color: var(--garde) }
+.signe.a { color: var(--bon) } .signe.s { color: var(--mal) }
+.console { background: #0c0d17; color: #dfe3f7; border-radius: 11px; padding: 12px 14px; max-height: 420px; min-height: 90px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: 12.8px/1.5 var(--mono) }
+.diff { border: 1px solid var(--trait); border-radius: 11px; overflow: auto; max-height: 460px; font: 12.8px/1.55 var(--mono); background: var(--carte); padding: 6px 0 }
+.diff div { padding: 0 12px; white-space: pre; width: max-content; min-width: 100% }
+.diff .plus { background: var(--plus) } .diff .moins { background: var(--moins) } .diff .bloc { color: var(--cobalt) } .diff .nom { font-weight: 700; padding-top: 5px }
+
+/* --- listes */
+.rang { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-top: 1px solid var(--trait) }
+.rang:first-child { border-top: 0 }
+.rang > .corps { flex: 1; min-width: 0; overflow-wrap: anywhere }
+.fait .corps { text-decoration: line-through; color: var(--doux) }
+details > summary { cursor: pointer; list-style: none }
+details > summary::-webkit-details-marker { display: none }
+details[open] > .dit, details[open] > .diff, details[open] > pre { margin-top: 12px }
+.deux { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 20px; align-items: start }
+input[type=range] { accent-color: var(--plein); width: 100% }
+input[type=checkbox] { width: 19px; height: 19px; accent-color: var(--plein); flex: none }
+
+/* --- reglages */
+.reglage { display: grid; grid-template-columns: minmax(0, 1fr) 250px; gap: 6px 26px; align-items: center; padding: 13px 0; border-top: 1px solid var(--trait) }
+.reglage:first-of-type { border-top: 0 }
+.reglage.large { grid-template-columns: 1fr }
+.reglage input[type=checkbox] { justify-self: end }
+.reglage p { color: var(--doux); font-size: 13.5px }
+.carte > h2 { margin-bottom: 6px; font-size: 16px }
+.choix3 { border: 0; padding: 0; display: grid; gap: 8px }
+.choix3 label { display: grid; grid-template-columns: auto 1fr; gap: 1px 11px; padding: 11px 13px; border: 1px solid var(--trait); border-radius: 11px; cursor: pointer }
+.choix3 label:has(:checked) { border-color: var(--plein); box-shadow: inset 0 0 0 1px var(--plein) }
+.choix3 input { accent-color: var(--plein); grid-row: span 2; align-self: center; width: 17px; height: 17px }
+
+#alertes { position: fixed; right: 18px; bottom: 18px; display: grid; gap: 8px; z-index: 5; max-width: min(380px, calc(100vw - 36px)) }
+#alertes > * { background: var(--encre); color: var(--fond); padding: 11px 15px; border-radius: 11px }
+#annonces { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden }
+
+@media (max-width: 1000px) { .accueil { grid-template-columns: minmax(0, 1fr) } .cote { display: none } }
+@media (max-width: 760px) {
+  body { grid-template-rows: auto minmax(0, 1fr) auto }
+  #haut { display: contents }
+  .marque { display: none }
+  #cadran { order: -1; margin: 0; padding: 9px 14px; background: var(--carte); border-bottom: 1px solid var(--trait) }
+  #cadran select { flex: 1; max-width: none; min-width: 0 }
+  #nav { order: 3; justify-content: space-around; background: var(--carte); border-top: 1px solid var(--trait); padding-bottom: env(safe-area-inset-bottom) }
+  #nav a { position: relative; flex: 1; flex-direction: column; justify-content: center; gap: 1px; padding: 7px 2px; font-size: 11px; border: 0; min-height: 52px }
+  #nav a[aria-current] { color: var(--cobalt) }
+  #nav svg { display: block; width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round }
+  #nav .pastille { position: absolute; top: 3px; left: calc(50% + 6px) }
+  .page { padding: 20px 16px 40px } .dits { padding: 18px 16px 8px } .pied { padding: 0 12px 12px }
+  .projets { grid-template-columns: 1fr } .liste { border: 0 } .fiche { padding: 16px 16px 40px }
+  .projets.ouvert .liste, .projets:not(.ouvert) .fiche { display: none }
+  .reglage { grid-template-columns: 1fr } .reglage:has(> [type=checkbox]) { grid-template-columns: 1fr auto }
+  .b, input, select { min-height: 42px }
+  input[type=checkbox], .choix3 input { min-height: 0 }
+  #alertes { bottom: 74px }
+}
+@media (min-width: 761px) { .retour { display: none !important } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; scroll-behavior: auto !important } }

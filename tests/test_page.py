@@ -1,0 +1,92 @@
+"""Le dashboard et la landing dans un vrai navigateur : chaque page s'affiche, sans erreur, sans debordement. CLAUDIA_NAVIGATEUR=1 pour les lancer."""
+import tests  # noqa: F401
+import functools
+import http.server
+import os
+import threading
+import unittest
+from unittest import mock
+
+from claudia import config
+from tests.outils import attends
+from tests.pilote import Pilote, chrome
+from tests.test_serveur import AvecServeur
+
+
+@unittest.skipUnless(os.environ.get('CLAUDIA_NAVIGATEUR') == '1', 'CLAUDIA_NAVIGATEUR=1')
+class Pages(AvecServeur):
+    @classmethod
+    def setUpClass(cls):
+        cls.n = Pilote(chrome())
+        cls.addClassCleanup(cls.n.ferme)
+
+    def js(self, x):
+        return self.n.calcule(self.o, x)
+
+    def ouvre(self, url, large=1200):
+        self.o = self.n.ouvre('about:blank')
+        self.n.demande('Emulation.setDeviceMetricsOverride', self.o, width=large, height=800, deviceScaleFactor=1, mobile=large < 600)
+        self.n.demande('Page.navigate', self.o, url=url)
+
+    def clique(self, texte):
+        attends(lambda: self.js(f'(b => b ? (b.click(), 1) : 0)([...document.querySelectorAll("button")].find(b => b.textContent.trim() === {texte!r} && !b.disabled))'))
+
+    def montre(self, texte):
+        attends(lambda: self.js(f'document.body.innerText.includes({texte!r})'))
+
+    def propre(self):
+        self.assertEqual(self.n.erreurs(self.o), [])
+        self.assertLessEqual(self.js('document.documentElement.scrollWidth - innerWidth'), 0)
+
+    def test_pages(self):
+        self.c.note('claudia', 'Bonjour.\n\n### Titre\na | b\n```\n' + 'x' * 300 + '\n```\n<img src=x onerror="window.pirate=1">')
+        for large in (1200, 375):
+            self.ouvre(f'http://127.0.0.1:{self.port}/?cle={self.s.cle}', large)
+            for vue, texte in (('accueil', 'Bonjour.'), ('projets', 'boutique'), ('taches', 'Tâches de fond'), ('agenda', 'Notes et rappels'), ('activite', 'Activité'), ('reglages', "Demander avant l'irréversible")):
+                self.js(f'location.hash = {vue!r}')
+                self.montre(texte)
+                self.assertLessEqual(self.js('document.querySelector("#vue").scrollWidth - document.querySelector("#vue").clientWidth'), 0, (vue, large))
+                self.propre()
+        self.assertIsNone(self.js('window.pirate'))
+
+    def test_usage(self):
+        "Poser une question, refuser un accord, lancer les tests, changer de langue."
+        self.ouvre(f'http://127.0.0.1:{self.port}/?cle={self.s.cle}')
+        self.montre('Que fait-on')
+        self.js('(z => { z.value = "supprime le dossier"; z.dispatchEvent(new InputEvent("input")); document.querySelector(".saisie .fort").click() })(document.querySelector(".saisie textarea"))')
+        self.montre('Je peux supprimer des fichiers')
+        self.montre('rm -r vieux')
+        self.clique('Refuser')
+        self.montre('je ne touche à rien')
+        self.js('location.hash = "projets"')
+        self.clique('tests')
+        self.montre('1 test en échec sur 2.')
+        self.montre('FAILED (failures=1)')
+        with mock.patch.dict(os.environ, {'CLAUDIA_LANGUE': 'en'}):
+            self.anglais()
+
+    def anglais(self):
+        self.c.bus.dit('reglages', **{**config.tout(), 'langue': 'en'})
+        self.montre('Settings')
+        self.propre()
+
+    def test_landing(self):
+        class H(http.server.SimpleHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+        s = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(H, directory=config.RACINE / 'site'))
+        threading.Thread(target=s.serve_forever, daemon=True).start()
+        self.addCleanup(s.server_close)
+        self.addCleanup(s.shutdown)
+        for large in (1200, 375):
+            self.ouvre(f'http://127.0.0.1:{s.server_address[1]}/', large)
+            self.montre('Garde les mains sur le code.')
+            self.js('document.querySelector("[value=lecture]").click()')
+            self.montre('en lecture seule. Douze journaux')
+            self.js('document.querySelector("picture").scrollIntoView()')
+            attends(lambda: self.js('document.querySelector("picture img").naturalWidth > 0'))
+            self.propre()
+
+
+if __name__ == '__main__':
+    unittest.main()

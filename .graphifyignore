@@ -1,0 +1,6 @@
+.venv/
+__pycache__/
+graphify-out/
+LICENSE
+*.webp
+*.svg
