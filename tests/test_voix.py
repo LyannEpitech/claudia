@@ -3,6 +3,7 @@ import importlib.util
 import queue
 import time
 import unittest
+from pathlib import Path
 from unittest import mock
 
 VOIX = importlib.util.find_spec('numpy') is not None
@@ -63,7 +64,7 @@ class Ecoute(unittest.TestCase):
 class Parole(unittest.TestCase):
     def test_ordre_et_coupure(self):
         joues, etats = [], []
-        with mock.patch.object(service.Parleur, '_piper', lambda s: lambda x, f: open(f, 'w').write(x)), mock.patch.object(service.audio, 'joue', lambda f, va: (joues.append(open(f).read()), time.sleep(.05))), mock.patch.object(service.audio, 'coupe', lambda: None):
+        with mock.patch.object(service.Parleur, '_piper', lambda s: lambda x, f: Path(f).write_text(x)), mock.patch.object(service.audio, 'joue', lambda f, va: (joues.append(Path(f).read_text()), time.sleep(.05))), mock.patch.object(service.audio, 'coupe', lambda: None):
             p = service.Parleur(etats.append)
             p.demarre()
             for x in ('un', 'deux'):

@@ -1,7 +1,7 @@
 import { etat as langue, t, h, icone, api, alerte, fait, nom, heure, jour, quand, duree, rendu, diff, changement, onde } from './outils.js'
 
 const $ = s => document.querySelector(s)
-const M = { echanges: [], permissions: [], rappels: [], notes: [], executions: new Map(), taches: new Map(), sorties: new Map(), projets: [], etat: {}, reglages: {}, vif: '', outils: [], images: [] }
+const M = { echanges: [], permissions: [], rappels: [], notes: [], executions: new Map(), taches: new Map(), projets: [], etat: {}, reglages: {}, vif: '', outils: [], images: [] }
 const VUES = { accueil, projets, taches, agenda, activite, reglages }
 const NOMS = () => ({ accueil: t('Accueil', 'Home'), projets: t('Projets', 'Projects'), taches: t('Tâches', 'Tasks'), agenda: t('Agenda', 'Planner'), activite: t('Activité', 'Activity'), reglages: t('Réglages', 'Settings') })
 let vue = '', suivi = {}, choisi = null, brouillon = ''
@@ -129,13 +129,21 @@ function projets () {
     liste.replaceChildren(...L.map(p => h('button.p', { 'aria-current': p.chemin === choisi ? 'true' : null, onclick: () => { choisi = p.chemin; cadreP.classList.add('ouvert'); montre(); detail() } }, h('b', null, p.nom), p.chemin === M.etat.projet?.chemin ? h('span.petit.doux', null, t(' · actif', ' · active')) : null, h('div.petit.doux.coupe', null, resume(p.git)))))
     if (!L.length) liste.replaceChildren(h('p.doux.petit', null, f ? t('Aucun projet de ce nom.', 'No project with that name.') : t('Aucun projet trouvé. Ajoute un dossier dans les réglages.', 'No project found. Add a folder in Settings.')))
   }
-  let D = null, visible = null, fichier = null
+  let D = null, visible = null, fichier = null, recu = 0, attente = null
   const sortie = h('pre.console', { tabIndex: 0, 'aria-label': t('Sortie', 'Output') }), zoneSortie = h('div.pile', { hidden: true }), zoneDiff = h('div')
   async function ouvreSortie (id) {
-    visible = id
+    visible = id; attente = []
     const r = await api('/api/execution?id=' + id)
     if (visible !== id) return
-    M.sorties.set(id, r.lignes); sortie.textContent = r.lignes.join('\n'); titreSortie(M.executions.get(id) ?? r); zoneSortie.hidden = false; sortie.scrollTop = sortie.scrollHeight
+    sortie.textContent = r.lignes.join('\n'); recu = r.de + r.lignes.length
+    const L = attente; attente = null; L.forEach(ajoute) // lignes arrivees pendant le chargement
+    titreSortie(M.executions.get(id) ?? r); zoneSortie.hidden = false; sortie.scrollTop = sortie.scrollHeight
+  }
+  function ajoute (d) {
+    const neuves = d.lignes.slice(Math.max(0, recu - d.de))
+    if (!neuves.length) return
+    sortie.append((recu ? '\n' : '') + neuves.join('\n')); recu = d.de + d.lignes.length
+    if (sortie.childNodes.length > 400) sortie.textContent = sortie.textContent.split('\n').slice(-3000).join('\n')
   }
   const titreSortie = e => zoneSortie.replaceChildren(h('div.ligne', null, h('h2', null, e.nom), etatExec(e), h('span.petit.doux.mono.coupe', null, e.commande), !e.fin ? h('button.b.mal.droite', { onclick: fait(() => api('/api/arreter', { id: e.id })) }, t('Arrêter', 'Stop')) : e.code && !e.verdict?.match(/arrêté|stopped/) ? h('button.b.droite', { onclick: fait(async () => { await api('/api/question', { texte: t(`« ${e.nom} » a échoué sur ${e.projet} (exécution ${e.id}). Trouve la cause et corrige.`, `"${e.nom}" failed on ${e.projet} (run ${e.id}). Find the cause and fix it.`) }); location.hash = 'accueil' }) }, t('Demander à Claudia de corriger', 'Ask Claudia to fix it')) : h('span.petit.doux.droite', null, e.fin ? duree(e.fin - e.t) : '')), sortie)
   async function detail (silence) {
@@ -166,7 +174,7 @@ function projets () {
     sortie (d) {
       if (d.id !== visible) return
       const b = sortie.scrollHeight - sortie.scrollTop - sortie.clientHeight < 60
-      sortie.append((sortie.textContent ? '\n' : '') + d.lignes.join('\n')); if (sortie.childNodes.length > 400) sortie.textContent = sortie.textContent.split('\n').slice(-3000).join('\n')
+      if (attente) attente.push(d); else ajoute(d)
       if (b) sortie.scrollTop = sortie.scrollHeight
     }
   }

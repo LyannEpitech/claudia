@@ -84,15 +84,15 @@ class Executions:
         return e
 
     def _suit(self, e, voix):
-        lot, dernier = [], time.time()
+        lot = []
         verrou = threading.Lock()
 
         def pousse():
             nonlocal lot
             with verrou:
                 L, lot = lot, []
-            if L:
-                self.bus.dit('sortie', _role='page', id=e.id, de=e.total - len(L), lignes=L)
+                if L:  # sous le verrou : les paquets partent dans l'ordre, avec leur vrai numero
+                    self.bus.dit('sortie', _role='page', id=e.id, de=e.total - len(L), lignes=L)
 
         def battement():  # les lignes partent par paquets : une sortie bavarde ne noie pas la page
             while e.fin is None:
