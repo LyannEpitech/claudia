@@ -112,6 +112,7 @@ class Pilotage(AvecCoeur):
         self.assertIn('lancée', self.o('tache', consigne='supprime le dossier vieux, puis raconte'))
         q = attends(self.c.droits.en_attente)[0]
         self.assertIn('en cours', self.o('taches'))
+        attends(lambda: 'Bash rm' in self.o('taches', id=1))  # l'action est notee juste apres la question
         x = self.o('taches', id=1)
         for m in ('tâche 1 sur boutique', 'puis raconte', 'ATTEND UN ACCORD', 'Bash rm -r vieux', '[en cours]'):
             self.assertIn(m, x)
