@@ -8,7 +8,7 @@ Elle trouve tes projets, lance leurs tests, corrige, cherche, tient tes notes et
 
 ## Installer
 
-Télécharge l'app et ouvre-la : au premier lancement, un assistant installe ce qui manque (Claude Code, Git, voix, transcription), avec ton accord, puis ouvre la connexion à ton compte Claude. Il faut un abonnement Claude payant.
+Télécharge l'app et ouvre-la. À partir de la 0.1.1, un assistant installe au premier lancement ce qui manque (Claude Code, Git, voix, transcription), avec ton accord, puis ouvre la connexion à ton compte Claude. Il faut un abonnement Claude payant.
 
 | Système | Fichier | Ensuite |
 |---|---|---|
@@ -17,6 +17,8 @@ Télécharge l'app et ouvre-la : au premier lancement, un assistant installe ce 
 | Autres Linux | [Claudia-Linux-x64.tar.gz](https://github.com/LyannEpitech/claudia/releases/latest/download/Claudia-Linux-x64.tar.gz) | décompresse, puis `./claudia/claudia ouvrir` |
 
 L'app contient son propre Python. La voix (63 Mo) et la transcription (465 Mo) se téléchargent depuis l'assistant, quand tu le décides. L'installateur Windows n'est pas signé : Windows peut afficher un avertissement. Chaque [release](https://github.com/LyannEpitech/claudia/releases/latest) donne les empreintes et une preuve d'origine.
+
+Pour essayer les nouveautés avant tout le monde, prends la dernière version marquée « Pre-release » dans [toutes les versions](https://github.com/LyannEpitech/claudia/releases). Elle peut contenir des erreurs.
 
 *In English: Claudia is a voice assistant for people who code, for Linux and Windows. The app and its help are fully available in English; it follows your system language.*
 

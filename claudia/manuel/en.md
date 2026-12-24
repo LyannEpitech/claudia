@@ -262,6 +262,7 @@ Reload it with F5. If it continues, say "restart yourself", or run `claudia rest
 
 ## Updating
 Download the latest version from https://github.com/LyannEpitech/claudia/releases/latest and install it over the current one: settings, notes and conversation stay. Claudia stops during installation. She does not check for new versions herself.
+Unstable versions (`0.1.1-unstable.2`, marked "Pre-release" on https://github.com/LyannEpitech/claudia/releases) bring new features earlier, possibly with bugs. The next stable version installs over them.
 
 ## Logs
 `coeur.log`, `voix.log` and `installation.log`, in the data folder.

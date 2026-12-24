@@ -18,6 +18,13 @@ class Paquet(unittest.TestCase):
         for a, E, v in (('0.1.0', [], '0.1.0'), ('0.1.0', ['v0.1.0'], '0.1.1'), ('0.1.0', ['v0.1.9', 'v0.1.10', 'v0.2.4', 'essai'], '0.1.11'), ('0.2.0', ['v0.1.7'], '0.2.0'), ('1.0.0', ['v0.9.9', 'v10.0.3'], '1.0.0')):
             self.assertEqual(s(a, E), v)
 
+    def test_version_instable(self):
+        "Les preversions se suivent, repartent de 1 a chaque version, et ne changent pas le numero stable."
+        s = module('version').suivante
+        for E, v in ((['v0.1.0'], '0.1.1-unstable.1'), (['v0.1.0', 'v0.1.1-unstable.9', 'v0.1.1-unstable.10'], '0.1.1-unstable.11'), (['v0.1.1', 'v0.1.1-unstable.4'], '0.1.2-unstable.1')):
+            self.assertEqual(s('0.1.0', E, True), v)
+        self.assertEqual(s('0.1.0', ['v0.1.0', 'v0.1.1-unstable.4']), '0.1.1')
+
     def test_fichiers_attendus(self):
         "Le chargement de construire.py choisit le systeme courant et une empreinte complete."
         m = module('construire')

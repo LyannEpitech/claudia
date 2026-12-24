@@ -101,7 +101,7 @@ StartupWMClass=claudia-assistante
 ''', encoding='utf8')
     ko = sum(f.stat().st_size for f in r.rglob('*') if f.is_file() and not f.is_symlink()) // 1024
     (r / 'DEBIAN/control').write_text(f'''Package: claudia-assistante
-Version: {version}
+Version: {version.replace('-', '~')}
 Architecture: amd64
 Maintainer: LyannEpitech <226083668+LyannEpitech@users.noreply.github.com>
 Installed-Size: {ko}
@@ -125,8 +125,8 @@ Description: Assistante vocale, orientée code
 
 def main():
     version = sys.argv[1]
-    if not re.fullmatch(r'\d+\.\d+\.\d+', version):
-        raise SystemExit('version attendue : 1.2.3')
+    if not re.fullmatch(r'\d+\.\d+\.\d+(-unstable\.\d+)?', version):
+        raise SystemExit('version attendue : 1.2.3 ou 1.2.3-unstable.4')
     travail, dist = RACINE / 'construction', RACINE / 'dist'
     for d in (travail, dist):
         shutil.rmtree(d, ignore_errors=True)

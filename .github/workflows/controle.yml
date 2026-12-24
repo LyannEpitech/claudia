@@ -1,8 +1,6 @@
 # Tout ce qui doit passer avant d'entrer dans dev ou main. La publication appelle ce meme fichier : ce qui est publie est ce qui a ete essaye.
 name: Contrôle
 on:
-  push:
-    branches: [dev]
   pull_request:
   workflow_call:
     inputs:
@@ -69,7 +67,7 @@ jobs:
     timeout-minutes: 25
     env:
       CLAUDIA_LANGUE: fr
-      VERSION: ${{ inputs.version || '0.0.1' }}
+      VERSION: ${{ inputs.version || '0.0.1-unstable.1' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -101,7 +99,7 @@ jobs:
     timeout-minutes: 25
     env:
       CLAUDIA_LANGUE: fr
-      VERSION: ${{ inputs.version || '0.0.1' }}
+      VERSION: ${{ inputs.version || '0.0.1-unstable.1' }}
     steps:
       - uses: actions/checkout@v7
         with:

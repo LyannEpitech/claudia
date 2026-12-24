@@ -262,6 +262,7 @@ Recharge-la avec F5. Si ça continue, dis « relance-toi », ou lance `claudia r
 
 ## Mettre à jour
 Télécharge la dernière version sur https://github.com/LyannEpitech/claudia/releases/latest et installe-la par-dessus : réglages, notes et conversation restent. Claudia s'arrête pendant l'installation. Elle ne vérifie pas elle-même s'il existe une nouvelle version.
+Les versions instables (`0.1.1-unstable.2`, marquées « Pre-release » sur https://github.com/LyannEpitech/claudia/releases) donnent les nouveautés plus tôt, avec peut-être des erreurs. La version stable suivante s'installe par-dessus.
 
 ## Les journaux
 `coeur.log`, `voix.log` et `installation.log`, dans le dossier de données.

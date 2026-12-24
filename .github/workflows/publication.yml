@@ -1,19 +1,19 @@
-# Chaque arrivee sur main publie une version : controle complet, app Linux et Windows, puis release GitHub.
+# Chaque arrivee sur main publie une version, chaque arrivee sur dev une preversion « unstable » : controle complet, app Linux et Windows, puis release GitHub.
 name: Publication
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
     paths-ignore: ['*.md', 'site/**', 'tests/**', '.github/ISSUE_TEMPLATE/**', '.github/*.md']
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: publication
+  group: publication-${{ github.ref_name }}
   cancel-in-progress: false
 jobs:
   version:
     name: Numéro de version
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -24,7 +24,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - id: v
-        run: echo "version=$(python3 paquet/version.py)" | tee -a "$GITHUB_OUTPUT"
+        run: echo "version=$(python3 paquet/version.py ${{ github.ref == 'refs/heads/dev' && 'unstable' || '' }})" | tee -a "$GITHUB_OUTPUT"
 
   controle:
     needs: version
@@ -61,4 +61,10 @@ jobs:
         with:
           subject-checksums: dist/SHA256SUMS
       - name: Release
-        run: gh release create "$TAG" dist/* --target "$GITHUB_SHA" --title "Claudia ${TAG#v}" --notes-file paquet/notes.md --generate-notes --latest
+        run: |
+          canal=(--latest); cp paquet/notes.md notes.md
+          if [[ $TAG == *-unstable.* ]]; then
+            canal=(--prerelease --latest=false)
+            { printf '**Version instable**, tirée de `dev` : les nouveautés avant tout le monde, avec peut-être des erreurs. La version stable est [ici](https://github.com/%s/releases/latest).\n\n' "$GH_REPO"; cat paquet/notes.md; } > notes.md
+          fi
+          gh release create "$TAG" dist/* --target "$GITHUB_SHA" --title "Claudia ${TAG#v}" --notes-file notes.md --generate-notes "${canal[@]}"
