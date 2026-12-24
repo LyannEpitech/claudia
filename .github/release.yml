@@ -1,0 +1,10 @@
+changelog:
+  exclude:
+    labels: [sans-note]
+  categories:
+    - title: Nouveautés
+      labels: [enhancement]
+    - title: Corrections
+      labels: [bug]
+    - title: Autres changements
+      labels: ['*']

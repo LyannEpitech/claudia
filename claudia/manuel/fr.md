@@ -249,6 +249,9 @@ Refais le partage d'écran quand le bureau le demande. Les dessins ont besoin de
 ## Une page affiche une erreur
 Recharge-la avec F5. Si ça continue, dis « relance-toi », ou lance `claudia relancer`. Les tâches de fond en cours seront coupées.
 
+## Mettre à jour
+Télécharge la dernière version sur https://github.com/LyannEpitech/claudia/releases/latest et installe-la par-dessus : réglages, notes et conversation restent. Claudia s'arrête pendant l'installation. Elle ne vérifie pas elle-même s'il existe une nouvelle version.
+
 ## Les journaux
 `coeur.log`, `voix.log` et `installation.log`, dans le dossier de données.
 

@@ -22,6 +22,16 @@ def navigateur():
                 return p
 
 
+def fenetre(url):
+    "Sous Linux, la fenetre WebKit du bureau. Renvoie False si elle n'est pas possible ici."
+    c = ['/usr/bin/python3', '-Es', str(config.RACINE / 'claudia' / 'affichage' / 'fenetre.py')]
+    muet = {'stdin': subprocess.DEVNULL, 'stdout': subprocess.DEVNULL, 'stderr': subprocess.DEVNULL}
+    if systeme.WINDOWS or not os.path.exists(c[0]) or subprocess.run([*c, '--essai'], **muet).returncode:
+        return False
+    subprocess.Popen(c, env={**os.environ, 'CLAUDIA_URL': url}, start_new_session=True, **muet)
+    return True
+
+
 def ouvrir(vue=''):
     if client.demande('/api/etat', delai=5) is None and services.demarrer(muet=True):
         dit(tr(f'Claudia ne démarre pas, voir {services.journal("coeur")}', f'Claudia does not start, see {services.journal("coeur")}'), 1)
@@ -30,7 +40,7 @@ def ouvrir(vue=''):
     p = navigateur()
     if p:
         subprocess.Popen([p, f'--app={url}', '--window-size=1320,860'], **({} if systeme.WINDOWS else {'start_new_session': True}), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    else:
+    elif not fenetre(url):
         import webbrowser
         webbrowser.open(url)
 
@@ -90,6 +100,9 @@ def raccourci():
 
 
 def main(a=None):
+    for f in (sys.stdout, sys.stderr):  # « ✓ » dans un vieux terminal Windows ne doit pas tout arreter
+        if f is not None:
+            f.reconfigure(errors='replace')
     p = argparse.ArgumentParser(prog='claudia', description=tr('Assistante vocale, orientée code.', 'Voice assistant for people who code.'), formatter_class=argparse.RawDescriptionHelpFormatter, epilog=tr(
         '''actions :
   demarrer [service]   lance coeur, voix et bulle      ouvrir [page]   ouvre le dashboard

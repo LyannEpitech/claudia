@@ -249,6 +249,9 @@ Share the screen again when the desktop asks. Drawings need the bubble: turn on 
 ## A page shows an error
 Reload it with F5. If it continues, say "restart yourself", or run `claudia restart`. Running background tasks will be cut.
 
+## Updating
+Download the latest version from https://github.com/LyannEpitech/claudia/releases/latest and install it over the current one: settings, notes and conversation stay. Claudia stops during installation. She does not check for new versions herself.
+
 ## Logs
 `coeur.log`, `voix.log` and `installation.log`, in the data folder.
 

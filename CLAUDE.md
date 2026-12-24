@@ -10,3 +10,5 @@ Assistante vocale générale, orientée code. Lire `README.md` pour l'architectu
 - Rien de ce qui est dit n'est écrit dans un journal. Aucun son n'est enregistré.
 - Un téléchargement est annoncé avec sa taille et demande un accord.
 - Avant de livrer : `./scripts/essais.sh --navigateur`.
+- On travaille sur une branche tirée de `dev`. `main` publie une version à chaque arrivée : seule `dev` y est fusionnée. Voir `CONTRIBUTING.md`.
+- Un réglage, une commande, une page ou un bouton nouveau se documente dans `claudia/manuel/fr.md` et `en.md`.
