@@ -30,7 +30,7 @@ class CLASSE(ctypes.Structure):
 for f, r, a in (
         (p.GdiplusStartup, I, [H, H, H]), (p.GdipCreateBitmapFromScan0, I, [I, I, I, I, H, PH]), (p.GdipGetImageGraphicsContext, I, [H, PH]), (p.GdipSetSmoothingMode, I, [H, I]),
         (p.GdipSetTextRenderingHint, I, [H, I]), (p.GdipSetPixelOffsetMode, I, [H, I]), (p.GdipGraphicsClear, I, [H, N]), (p.GdipCreateSolidFill, I, [N, PH]), (p.GdipDeleteBrush, I, [H]),
-        (p.GdipCreatePen1, I, [N, F, I, PH]), (p.GdipDeletePen, I, [H]), (p.GdipSetPenLineCap197819, I, [H, I, I, I]), (p.GdipCreatePath, I, [I, PH]), (p.GdipDeletePath, I, [H]),
+        (p.GdipCreatePen1, I, [N, F, I, PH]), (p.GdipDeletePen, I, [H]), (p.GdipSetPenLineCap197819, I, [H, I, I, I]), (p.GdipSetPenLineJoin, I, [H, I]), (p.GdipStartPathFigure, I, [H]), (p.GdipAddPathLine2, I, [H, H, I]), (p.GdipCreatePath, I, [I, PH]), (p.GdipDeletePath, I, [H]),
         (p.GdipAddPathArc, I, [H, F, F, F, F, F, F]), (p.GdipClosePathFigure, I, [H]), (p.GdipFillPath, I, [H, H, H]), (p.GdipDrawPath, I, [H, H, H]), (p.GdipFillEllipse, I, [H, H, F, F, F, F]),
         (p.GdipDrawEllipse, I, [H, H, F, F, F, F]), (p.GdipFillPolygon2, I, [H, H, H, I]), (p.GdipDrawLine, I, [H, H, F, F, F, F]), (p.GdipDrawArc, I, [H, H, F, F, F, F, F, F]),
         (p.GdipCreateFontFamilyFromName, I, [w.LPCWSTR, H, PH]), (p.GdipCreateFont, I, [H, F, I, I, PH]), (p.GdipStringFormatGetGenericTypographic, I, [PH]), (p.GdipCloneStringFormat, I, [H, PH]),
@@ -122,6 +122,7 @@ class Toile:
         if bord:
             s = neuf(p.GdipCreatePen1, argb(bord), ep, 2)
             p.GdipSetPenLineCap197819(s, 2, 2, 0)
+            p.GdipSetPenLineJoin(s, 2)
             tracer(s)
             p.GdipDeletePen(s)
 
@@ -151,6 +152,15 @@ class Toile:
 
     def ligne(self, x1, y1, x2, y2, bord, ep=1):
         self._peint(None, bord, ep, None, lambda s: p.GdipDrawLine(self.g, s, x1, y1, x2, y2))
+
+    def trace(self, lignes, bord, ep=1):
+        "Lignes brisees peintes d'un seul coup : leurs croisements ne foncent pas."
+        c = neuf(p.GdipCreatePath, 0)
+        for L in lignes:
+            p.GdipStartPathFigure(c)
+            p.GdipAddPathLine2(c, (F * (2 * len(L)))(*[v for a in L for v in a]), len(L))
+        self._peint(None, bord, ep, None, lambda s: p.GdipDrawPath(self.g, s, c))
+        p.GdipDeletePath(c)
 
     def mesure(self, t, pol, large=4000):
         r, b = RECTF(0, 0, large, 4000), RECTF()

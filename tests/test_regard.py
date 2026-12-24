@@ -4,6 +4,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -84,8 +85,8 @@ class Regard(AvecCoeur):
         suivant = self.dessins()
         self.c.o_annoter('conversation', [{'forme': 'fleche', 'zone': [960, 600, 192, 120], 'texte': 'Ici'}])
         d = suivant()
-        self.assertEqual(d['formes'], [{'forme': 'fleche', 'zone': [.1, .1, .5, .5], 'texte': 'Ici', 'couleur': 'rouge'}])
-        for f in ([], [{'forme': 'etoile', 'zone': [0, 0, 1, 1]}], [{'forme': 'cercle'}], [{'forme': 'cercle', 'zone': [0, 0, 1, 1], 'couleur': 'rose'}]):
+        self.assertEqual(d['formes'], [{'forme': 'fleche', 'zone': [.1, .1, .5, .5], 'texte': 'Ici', 'couleur': 'bleu'}])
+        for f in ([], [{'forme': 'etoile', 'zone': [0, 0, 1, 1]}], [{'forme': 'cercle'}], [{'forme': 'cercle', 'zone': [0, 0, 1, 1], 'couleur': 'violet'}]):
             with self.assertRaises(ValueError):
                 self.r.dessine(f)
 
@@ -180,6 +181,19 @@ class Dessins(unittest.TestCase):
             t = self.t.Toile(l, h)
             self.d.peint(t, [f], 1920, 1200, 1.1, x, y)
             t.ferme()
+
+    def test_trace(self):
+        "Fleches et logo : la ligne brisee laisse bien une marque, sous Linux comme sous Windows."
+        with tempfile.TemporaryDirectory() as d:
+            P = []
+            for i in range(2):
+                t = self.t.Toile(60, 60)
+                if i:
+                    t.trace([[(5, 5), (50, 30), (5, 55)], [(5, 30), (50, 30)]], ('5b74ff', .9), 4)
+                t.png(Path(d) / f'{i}.png')
+                t.ferme()
+                P.append((Path(d) / f'{i}.png').read_bytes())
+            self.assertGreater(len(P[1]), len(P[0]) + 100)
 
     def test_etiquette_ne_cache_pas_la_cible(self):
         t = self.t.Toile(10, 10)

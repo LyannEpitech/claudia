@@ -20,7 +20,7 @@ REPOS, ACCORD = 180, 90         # secondes sans usage avant de fermer l'oeil ; d
 DUREE, DUREE_MAX = 15, 120      # secondes d'un dessin
 ECART = 26                      # difference moyenne (sur 255) sous un dessin : la page a change, il ne montre plus rien de juste
 FORMES = ('cercle', 'cadre', 'fleche', 'trait', 'surligne', 'texte')
-COULEURS = ('rouge', 'bleu', 'vert', 'jaune')
+COULEURS = ('bleu', 'rose', 'jaune', 'vert', 'rouge')
 JETON = config.chemin('partage-ecran.json')
 # phrases ou l'image de l'ecran part avec la question, sans attendre que Claude la demande
 PARLE_ECRAN = re.compile(r"\b(?:ecran|screen|entoure\w*|encercle\w*|fleches?|arrows?|surligne\w*|highlight|circle|(?:tu|t|you) (?:le |la |les |l )?(?:vois|see)|vois tu|regarde (?:ca|ici|la|moi ca|bien)|look (?:at this|here)|"
@@ -210,12 +210,12 @@ class Regard:
             raise ValueError('de 1 à 12 formes')
         L = []
         for f in formes:
-            if f.get('forme') not in FORMES or f.get('couleur', 'rouge') not in COULEURS:
+            if f.get('forme') not in FORMES or f.get('couleur', 'bleu') not in COULEURS:
                 raise ValueError(f"forme parmi {', '.join(FORMES)} ; couleur parmi {', '.join(COULEURS)}")
             z = self.fraction(vue, f.get('zone') or ())
             if f['forme'] != 'trait':
                 z = [min(z[0], z[2]), min(z[1], z[3]), max(z[0], z[2]), max(z[1], z[3])]
-            L.append({'forme': f['forme'], 'zone': z, 'texte': str(f.get('texte') or '')[:120], 'couleur': f.get('couleur', 'rouge')})
+            L.append({'forme': f['forme'], 'zone': z, 'texte': str(f.get('texte') or '')[:120], 'couleur': f.get('couleur', 'bleu')})
         fin = time.time() + max(2, min(DUREE_MAX, float(secondes)))
         self.dessin += 1
         self.c.bus.dit('dessin', _role='bulle', formes=L, fin=fin, garder=bool(garder), place=self.place)

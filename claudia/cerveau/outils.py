@@ -34,7 +34,7 @@ outil('annoter', "Dessine sur l'écran de la personne, par-dessus ses fenêtres,
       formes={'type': 'array', 'minItems': 1, 'maxItems': 12, 'items': {'type': 'object', 'required': ['forme', 'zone'], 'additionalProperties': False, 'properties': {
           'forme': {'type': 'string', 'enum': ['cercle', 'cadre', 'fleche', 'trait', 'surligne', 'texte'], 'description': 'cercle : entoure. fleche : pointe vers la zone, départ choisi tout seul. trait : de (x1, y1) à (x2, y2). texte : une étiquette seule.'},
           'zone': {**ZONE, 'description': "[x1, y1, x2, y2] : le rectangle exact, au plus juste, de l'élément visé, en pixels de la vue. La marge autour est ajoutée toute seule."},
-          'texte': {'type': 'string', 'description': 'étiquette courte, facultative : « 1 », « clique ici »'}, 'couleur': {'type': 'string', 'enum': ['rouge', 'bleu', 'vert', 'jaune']}}}},
+          'texte': {'type': 'string', 'description': 'étiquette courte, facultative : « 1 », « clique ici »'}, 'couleur': {'type': 'string', 'enum': ['bleu', 'rose', 'jaune', 'vert', 'rouge'], 'description': "bleu, la couleur de Claudia, si elle est omise : le cas normal. rose : un second élément à distinguer. jaune : attention. vert : bon. rouge : erreur. Ou celle que la personne demande."}}}},
       vue={'type': 'integer', 'description': "vue dont viennent les coordonnées ; sans elle, la dernière"}, secondes=N, garder={'type': 'boolean'})
 outil('effacer_dessins', "Efface les dessins de l'écran.")
 outil('montrer', 'Ouvre une page du dashboard.', ['vue'], vue={'type': 'string', 'enum': ['accueil', 'projets', 'taches', 'agenda', 'activite', 'reglages']})

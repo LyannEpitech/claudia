@@ -12,7 +12,7 @@ for f, r, a in (
         (c.cairo_surface_write_to_png, I, [H, ctypes.c_char_p]), (c.cairo_set_operator, None, [H, I]), (c.cairo_paint, None, [H]), (c.cairo_paint_with_alpha, None, [H, D]),
         (c.cairo_set_source_rgba, None, [H, D, D, D, D]), (c.cairo_set_source_surface, None, [H, H, D, D]), (c.cairo_new_path, None, [H]), (c.cairo_new_sub_path, None, [H]),
         (c.cairo_close_path, None, [H]), (c.cairo_arc, None, [H, D, D, D, D, D]), (c.cairo_move_to, None, [H, D, D]), (c.cairo_line_to, None, [H, D, D]), (c.cairo_curve_to, None, [H, D, D, D, D, D, D]), (c.cairo_fill_preserve, None, [H]),
-        (c.cairo_stroke, None, [H]), (c.cairo_set_line_width, None, [H, D]), (c.cairo_set_line_cap, None, [H, I]), (c.cairo_xlib_surface_create, H, [H, L, H, I, I]),
+        (c.cairo_stroke, None, [H]), (c.cairo_set_line_width, None, [H, D]), (c.cairo_set_line_cap, None, [H, I]), (c.cairo_set_line_join, None, [H, I]), (c.cairo_xlib_surface_create, H, [H, L, H, I, I]),
         (pg.pango_font_description_from_string, H, [ctypes.c_char_p]), (pg.pango_font_description_set_absolute_size, None, [H, D]), (pg.pango_layout_set_font_description, None, [H, H]),
         (pg.pango_layout_set_text, None, [H, ctypes.c_char_p, I]), (pg.pango_layout_set_width, None, [H, I]), (pg.pango_layout_set_wrap, None, [H, I]), (pg.pango_layout_set_alignment, None, [H, I]),
         (pg.pango_layout_get_size, None, [H, H, H]), (pc.pango_cairo_create_layout, H, [H]), (pc.pango_cairo_show_layout, None, [H, H]), (o.g_object_unref, None, [H])):
@@ -49,6 +49,7 @@ class Toile:
         self.image = c.cairo_image_surface_create(0, self.w, self.h)
         self.g = c.cairo_create(self.image)
         c.cairo_set_line_cap(self.g, 1)
+        c.cairo_set_line_join(self.g, 1)
 
     def efface(self):
         c.cairo_set_operator(self.g, 0)
@@ -108,6 +109,15 @@ class Toile:
         if not self.sec:
             c.cairo_move_to(self.g, x1, y1)
             c.cairo_line_to(self.g, x2, y2)
+            self._peint(None, bord, ep)
+
+    def trace(self, lignes, bord, ep=1):
+        "Lignes brisees peintes d'un seul coup : leurs croisements ne foncent pas."
+        if not self.sec:
+            for L in lignes:
+                c.cairo_move_to(self.g, *L[0])
+                for q in L[1:]:
+                    c.cairo_line_to(self.g, *q)
             self._peint(None, bord, ep)
 
     def _bloc(self, t, pol, large, align=0):
