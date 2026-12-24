@@ -206,6 +206,20 @@ class Pilotage(AvecCoeur):
         with self.assertRaises(ValueError):  # ce coeur n'a pas ete lance par « claudia demarrer »
             self.o('service', nom='tout', action='relancer')
 
+    def test_installe_a_la_suite(self):
+        "Une etape demandee pendant un telechargement attend son tour ; un echec n'arrete pas les autres."
+        faits = []
+
+        def c(e):
+            faits.append(e)
+            return [os.sys.executable, '-c', 'raise SystemExit("rate")' if e == 'git' else 'import time; time.sleep(.3)']
+        with mock.patch.object(installation, 'commande', c):
+            self.c.installation.lance('git', 'voix')
+            self.c.installation.lance('whisper', 'voix')
+            attends(lambda: self.c.installation.x['etat'] == 'echec')
+        self.assertEqual(faits, ['git', 'voix', 'whisper'])
+        self.assertEqual(self.c.installation.x['rates'], {'git': 'rate'})
+
     def test_telechargement(self):
         with mock.patch.object(installation, 'commande', lambda e: [os.sys.executable, '-c', 'raise SystemExit("pas de reseau")']):
             self.o('installer', etape='voix')

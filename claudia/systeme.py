@@ -102,6 +102,20 @@ def tue(pid):
         L = [p for p in L if _commande(p) != ['']]
 
 
+# --- terminal
+def terminal(commande, env, fin):
+    "Ouvre un terminal visible sur cette commande. Il se ferme si elle reussit ; sinon il reste, avec le texte fin. Renvoie False si aucun terminal n'est connu ici."
+    if WINDOWS:
+        subprocess.Popen('cmd /d /s /c "' + subprocess.list2cmdline(commande) + ' || pause"', creationflags=0x10, env=env)  # une nouvelle console
+        return True
+    c = ['sh', '-c', '"$@" || { printf "\\n%s" "$0"; read -r _; }', fin, *commande]
+    for t, *option in (('ptyxis', '--standalone', '--'), ('gnome-terminal', '--'), ('kgx', '--'), ('konsole', '-e'), ('xfce4-terminal', '-x'), ('tilix', '-e'), ('mate-terminal', '-x'), ('kitty',), ('alacritty', '-e'), ('foot',), ('wezterm', 'start', '--'), ('x-terminal-emulator', '-e'), ('xterm', '-e')):
+        if shutil.which(t):
+            subprocess.Popen([t, *option, *c], env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+            return True
+    return False
+
+
 # --- presse-papiers
 def copie(x):
     "Met un texte dans le presse-papiers."

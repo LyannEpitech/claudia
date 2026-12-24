@@ -3,15 +3,16 @@
 Claudia est une assistante pour ton ordinateur, orientée code. Tu lui parles ou tu lui écris ; elle travaille dans tes projets et te répond à voix haute. Le raisonnement passe par Claude Code, avec ton propre compte Claude.
 
 ## Ce qu'il faut
-Claude Code | le programme d'Anthropic, installé et connecté avec `claude auth login`. Sans lui, seuls les ordres immédiats marchent.
+Claude Code | le programme d'Anthropic, et un abonnement Claude payant : l'offre gratuite n'y donne pas accès. Sans lui, seuls les ordres immédiats marchent.
 Git | pour voir l'état de tes projets.
 Un micro | facultatif : tout marche aussi à l'écrit.
 
-## Installer la voix
-Au premier lancement, la voix et la transcription ne sont pas encore sur le PC.
-1. Ouvre Réglages, puis la carte « Contrôle », tout en bas.
-2. Chaque élément qui manque a un bouton « Télécharger » avec sa taille : 63 Mo pour la voix, 465 Mo pour la transcription.
-3. Clique. La voix redémarre seule à la fin.
+## L'assistant d'installation
+Au premier lancement, s'il manque quelque chose, l'assistant s'ouvre. Pour le revoir : « ouvre l'assistant d'installation », ou Réglages, « Contrôle ».
+1. Décoche ce que tu ne veux pas, puis clique sur « Installer ». Le bouton donne la taille totale : Claude Code environ 330 Mo, la voix 63 Mo, la transcription 465 Mo. Tu peux quitter la page, l'installation continue.
+2. Clique sur « Se connecter ». Un terminal s'ouvre avec le programme d'Anthropic, puis ton navigateur : tu te connectes directement auprès d'Anthropic. Claudia ne voit ni ton mot de passe, ni ton code, ni ta clé de connexion ; elle demande seulement à Claude Code s'il est connecté.
+3. Clique sur « Commencer ».
+Claude Code s'installe avec l'installateur officiel, dans ton dossier personnel. Git passe par le système, qui peut demander ton mot de passe dans sa propre fenêtre. Dans un terminal, `claudia installer` fait la même chose.
 Tu peux aussi le demander à Claudia par écrit : « télécharge ce qui manque ». Elle attend ton accord avant chaque téléchargement.
 
 ## Première demande
@@ -73,7 +74,7 @@ Tâches | « arrête la tâche », s'il n'y en a qu'une ; « reprends la tâche 
 Écran | « garde un œil sur l'écran », « ne regarde plus l'écran », « efface les dessins »
 Extensions | « quelles sont tes skills », « active la skill X », « mets en pause le plugin X »
 Parole | « stop », « répète », « coupe le micro »
-Fenêtres | « ouvre le dashboard », « ouvre l'aide »
+Fenêtres | « ouvre le dashboard », « ouvre l'aide », « ouvre l'assistant d'installation »
 Toute autre phrase part à Claude, y compris les mêmes demandes dites autrement.
 
 ## Couper
@@ -239,7 +240,7 @@ Les journaux | ils ne contiennent rien de ce qui est dit.
 Premier réflexe : Réglages, « Contrôle », ou demande « qu'est-ce qui ne va pas ? ». Claudia lit son état, ses programmes et ses dernières erreurs.
 
 ## Elle ne répond pas
-Regarde « Compte Claude » dans le contrôle. S'il manque, lance `claude auth login` dans un terminal. Un message sur une limite vient de ton abonnement : attends, ou choisis un modèle plus léger.
+Regarde « Compte Claude » dans le contrôle. S'il manque, ouvre l'assistant d'installation et clique sur « Se connecter », ou lance `claude auth login` dans un terminal. Un message sur une limite vient de ton abonnement : attends, ou choisis un modèle plus léger.
 
 ## Elle n'entend pas
 1. Vérifie que « Service vocal » est en marche dans Réglages, Voix.

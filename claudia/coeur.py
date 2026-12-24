@@ -34,7 +34,7 @@ class Coeur:
         self.rappels = Rappels(self.base, self.bus, self.sonne)
         self.ligne = Ligne(self, fabrique)
         self.regard = Regard(self)
-        self.installation = installation.Installation(self)
+        self.installation, self.connexion = installation.Installation(self), installation.Connexion(self)
 
     def demarre(self):
         self.rappels.demarre()
@@ -246,8 +246,8 @@ class Coeur:
         import importlib.util
         exe = claude.programme()
         self.connecte = claude.connecte(exe)
-        L = [{'nom': 'Claude Code', 'ok': bool(exe), 'detail': exe or '', 'faire': '' if exe else 'https://code.claude.com/docs'},
-             {'nom': tr('Compte Claude', 'Claude account'), 'ok': bool(self.connecte), 'detail': '', 'faire': '' if self.connecte else 'claude auth login'}]
+        L = [{'nom': 'Claude Code', 'ok': bool(exe), 'detail': exe or '', 'faire': '' if exe else 'claudia installer claude', 'etape': 'claude'},
+             {'nom': tr('Compte Claude', 'Claude account'), 'ok': bool(self.connecte), 'detail': '', 'faire': '' if self.connecte else 'claude auth login', 'compte': True}]
         for m, n in (('faster_whisper', tr('Reconnaissance vocale', 'Speech recognition')), ('piper_tts', tr('Synthèse vocale', 'Speech synthesis'))):
             ok = importlib.util.find_spec(m) is not None
             L.append({'nom': n, 'ok': ok, 'detail': m, 'faire': '' if ok else 'claudia installer dependances', 'etape': 'dependances'})
@@ -255,7 +255,7 @@ class Coeur:
         L.append({'nom': tr('Fichier de voix', 'Voice file'), 'ok': v.exists(), 'detail': v.name, 'faire': '' if v.exists() else 'claudia installer voix', 'etape': 'voix'})
         w = installation.modele_whisper()
         L.append({'nom': tr('Modèle de transcription', 'Transcription model'), 'ok': w, 'detail': 'whisper ' + config.lis('whisper'), 'faire': '' if w else 'claudia installer whisper', 'etape': 'whisper'})
-        L.append({'nom': 'Git', 'ok': bool(shutil.which('git')), 'detail': shutil.which('git') or '', 'faire': '' if shutil.which('git') else 'https://git-scm.com'})
+        L.append({'nom': 'Git', 'ok': bool(shutil.which('git')), 'detail': shutil.which('git') or '', 'faire': '' if shutil.which('git') else 'https://git-scm.com', 'etape': 'git'})
         try:
             from claudia.voix import audio
             M = audio.micros()
@@ -265,7 +265,7 @@ class Coeur:
         L.append({'nom': 'Micro', 'ok': bool(M), 'detail': ', '.join(M[:3]), 'faire': '' if M else tr('Branche un micro', 'Plug in a microphone')})
         for x in L:
             if x.get('etape'):
-                x['annonce'] = installation.annonce(x['etape'])
+                x.update(annonce=installation.annonce(x['etape']), mo=installation.ETAPES[x['etape']][1]())
         return {'L': L, 'installation': self.installation.x, 'micros': M, 'donnees': str(config.DONNEES), 'racines': [str(r) for r in config.racines()]}
 
     # --- outils de Claude (claudia.cerveau.outils les transmet ici)

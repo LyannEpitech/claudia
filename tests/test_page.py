@@ -176,6 +176,40 @@ class Pages(AvecServeur):
             self.montre('pas de reseau')
         self.propre()
 
+    def test_assistant(self):
+        "Un PC vierge : l'assistant s'ouvre, installe ce qui est coche, ouvre le terminal, voit le compte, et ne revient plus."
+        from claudia import installation, systeme
+        from claudia.cerveau import claude
+        ici, demandes = {'exe': None, 'compte': False}, []
+
+        def installe(e):
+            demandes.append(e)
+            if e == 'claude':
+                ici['exe'] = '/x/claude'
+            return [os.sys.executable, '-c', 'raise SystemExit("pas de reseau")' if e == 'voix' else 'import time; time.sleep(.4)']
+        config.change(assistant=True)
+        with mock.patch.object(claude, 'programme', lambda: ici['exe']), mock.patch.object(claude, 'connecte', lambda exe=None: ici['compte'] if ici['exe'] else None), \
+                mock.patch.object(installation, 'commande', installe), mock.patch.object(systeme, 'terminal', lambda c, *a: demandes.append(c) or True), mock.patch.object(installation.shutil, 'which', lambda x: None):
+            self.c.verifie_compte()
+            self.ouvre(f'http://127.0.0.1:{self.port}/?cle={self.s.cle}')
+            self.montre('Préparons Claudia')
+            attends(lambda: self.js('[...document.querySelectorAll("button")].some(b => b.textContent === "Se connecter" && b.disabled)'))
+            for n in ('Git', 'Parole et écoute', 'Modèle de transcription'):
+                self.js(f'(c => c && c.click())(document.querySelector(`input[aria-label="{n}"]`))')
+            attends(lambda: self.js('[...document.querySelectorAll("button")].some(b => b.textContent === "Installer (393 Mo)")'))
+            self.clique('Installer (393 Mo)')
+            self.montre('pas de reseau')
+            self.assertEqual(demandes, ['claude', 'voix'])
+            self.clique('Se connecter')
+            self.montre('termine dans le terminal')
+            self.assertEqual(demandes[-1], ['/x/claude', 'auth', 'login'])
+            ici['compte'] = True
+            self.montre('connecté')
+            self.clique('Commencer')
+            attends(lambda: self.js('location.hash') == '#accueil')
+            self.assertFalse(config.lis('assistant'))
+        self.propre()
+
     def test_landing(self):
         class H(http.server.SimpleHTTPRequestHandler):
             def log_message(self, *a):

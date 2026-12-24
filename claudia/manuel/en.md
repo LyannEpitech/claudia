@@ -3,15 +3,16 @@
 Claudia is an assistant for your computer, focused on code. You talk or write to her; she works in your projects and answers out loud. The reasoning goes through Claude Code, with your own Claude account.
 
 ## What you need
-Claude Code | Anthropic's program, installed and signed in with `claude auth login`. Without it, only immediate commands work.
+Claude Code | Anthropic's program, and a paid Claude plan: the free plan does not include it. Without it, only immediate commands work.
 Git | to see the state of your projects.
 A microphone | optional: everything also works in writing.
 
-## Installing voice
-On first launch, the voice and transcription are not on your PC yet.
-1. Open Settings, then the "Health check" card at the very bottom.
-2. Each missing item has a "Download" button with its size: 63 MB for the voice, 465 MB for transcription.
-3. Click. Voice restarts by itself at the end.
+## The setup assistant
+On first launch, if something is missing, the assistant opens. To see it again: "open the setup assistant", or Settings, "Health check".
+1. Untick what you do not want, then click "Install". The button gives the total size: Claude Code about 330 MB, the voice 63 MB, transcription 465 MB. You can leave the page, the installation goes on.
+2. Click "Sign in". A terminal opens with Anthropic's program, then your browser: you sign in directly with Anthropic. Claudia sees neither your password, nor your code, nor your sign-in key; she only asks Claude Code whether it is signed in.
+3. Click "Get started".
+Claude Code is installed with the official installer, in your personal folder. Git goes through the system, which may ask for your password in its own window. In a terminal, `claudia install` does the same.
 You can also ask Claudia in writing: "download what is missing". She waits for your OK before each download.
 
 ## First request
@@ -73,7 +74,7 @@ Tasks | "stop the task", if there is only one; "resume the task"
 Screen | "keep an eye on the screen", "stop watching the screen", "clear the drawings"
 Extensions | "list your skills", "enable the skill X", "pause the plugin X"
 Speech | "stop", "repeat", "mute the microphone"
-Windows | "open the dashboard", "open the help"
+Windows | "open the dashboard", "open the help", "open the setup assistant"
 Any other sentence goes to Claude, including the same requests worded differently.
 
 ## Interrupting
@@ -239,7 +240,7 @@ Logs | they contain nothing of what is said.
 First step: Settings, "Health check", or ask "what is wrong?". Claudia reads her state, her programs and her latest errors.
 
 ## She does not answer
-Look at "Claude account" in the health check. If it is missing, run `claude auth login` in a terminal. A message about a limit comes from your subscription: wait, or choose a lighter model.
+Look at "Claude account" in the health check. If it is missing, open the setup assistant and click "Sign in", or run `claude auth login` in a terminal. A message about a limit comes from your subscription: wait, or choose a lighter model.
 
 ## She does not hear
 1. Check that "Voice service" is running in Settings, Voice.

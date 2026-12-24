@@ -2,4 +2,4 @@
 **Ubuntu, Debian et dérivés** : `Claudia-Linux-x64.deb`, puis `sudo apt install ./Claudia-Linux-x64.deb`.
 **Autres Linux** : `Claudia-Linux-x64.tar.gz`, à décompresser, puis `./claudia/claudia ouvrir`.
 
-Il faut [Claude Code](https://code.claude.com/docs), connecté à ton compte. La voix et la transcription se téléchargent depuis les réglages, avec ton accord. `SHA256SUMS` et `gh attestation verify <fichier> --repo LyannEpitech/claudia` permettent de vérifier les fichiers.
+Au premier lancement, un assistant installe ce qui manque (Claude Code, Git, voix, transcription), avec ton accord, et ouvre la connexion à ton compte. Il faut un abonnement Claude payant. `SHA256SUMS` et `gh attestation verify <fichier> --repo LyannEpitech/claudia` permettent de vérifier les fichiers.

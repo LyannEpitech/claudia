@@ -50,10 +50,10 @@ outil('etat', "Ton état : version, programmes en marche, ce qui tourne, contrô
 outil('reglages', 'Tous tes réglages : valeur actuelle, valeurs possibles, effet ; et les modèles disponibles.')
 outil('regler', "Change un de tes réglages, à la demande de la personne. Ce qui te donne plus de pouvoir lui demande son accord.", ['nom', 'valeur'], nom=T, valeur={'description': 'valeur donnée comme possible par « reglages »'})
 outil('service', "Démarre, arrête ou relance ta voix ou ta bulle ; « tout » avec relancer te relance entièrement.", ['nom', 'action'], nom={'type': 'string', 'enum': ['voix', 'bulle', 'tout']}, action={'type': 'string', 'enum': ['demarrer', 'arreter', 'relancer']})
-outil('installer', 'Télécharge ce qui manque pour parler ou entendre, d\'après « etat ».', ['etape'], etape={'type': 'string', 'enum': ['dependances', 'voix', 'whisper']})
+outil('installer', 'Télécharge ce qui manque pour parler ou entendre, d\'après « etat ».', ['etape'], etape={'type': 'string', 'enum': ['git', 'dependances', 'voix', 'whisper']})
 outil('historique', "Retrouve ce qui s'est dit (conversation) ou ce que tu as fait (actions) ces 60 derniers jours, les plus récents d'abord. chercher : des mots.", quoi={'type': 'string', 'enum': ['conversation', 'actions']}, chercher=T, n=E)
 outil('conversation_effacer', 'Efface pour de bon toute la conversation enregistrée.')
-outil('montrer', "Ouvre une page du dashboard. precision : numéro d'une tâche (page taches) ou chapitre (page aide).", ['vue'], precision=T, vue={'type': 'string', 'enum': ['accueil', 'projets', 'taches', 'agenda', 'activite', 'extensions', 'reglages', 'aide']})
+outil('montrer', "Ouvre une page du dashboard. precision : numéro d'une tâche (page taches) ou chapitre (page aide). depart : l'assistant d'installation.", ['vue'], precision=T, vue={'type': 'string', 'enum': ['accueil', 'projets', 'taches', 'agenda', 'activite', 'extensions', 'reglages', 'aide', 'depart']})
 
 
 def appelle(nom, a):

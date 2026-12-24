@@ -146,7 +146,7 @@ def pouvoir(outil, d):
     if n == 'installer' and d.get('etape') in installation.ETAPES:
         return tr('télécharger : ', 'download: ') + installation.annonce(d['etape'])
     if n == 'service' and d.get('nom') == 'tout':
-        return tr('me relancer. Ce qui tourne en ce moment sera coupé', 'restart. Whatever is running now will be cut')
+        return tr('me relancer. Les commandes lancées seront coupées, pas les tâches de fond', 'restart. Running commands will be cut, not background tasks')
     return None
 
 

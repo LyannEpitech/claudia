@@ -185,7 +185,8 @@ POSTS = {
     '/api/memoire': _memoire,
     '/api/oublier': lambda c, d: c.oublie_conversation(),
     '/api/service': _service,
-    '/api/installer': lambda c, d: c.installation.lance(str(d['etape'])),
+    '/api/installer': lambda c, d: c.installation.lance(*map(str, d.get('etapes') or [d['etape']])),
+    '/api/connexion': lambda c, d: c.connexion.ouvre(),
     '/api/extension': _extension,
     '/api/outil': lambda c, d: {'r': c.outil(str(d['nom']), d.get('a') or {}, str(d.get('origine', 'conversation')))},
 }

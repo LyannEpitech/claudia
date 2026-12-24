@@ -166,6 +166,9 @@ def reflexe(t, c):
     if re.fullmatch(r"(?:ouvr(?:e|ir)|affiche|montre|open|show)(?: moi| me)?(?: l| la| ton| the| your)? (?:aide|documentation|doc|manuel|help|manual)", p):
         c.ouvre_dashboard('aide')
         return ''
+    if re.fullmatch(r"(?:ouvr(?:e|ir)|affiche|montre|relance|lance|open|show|start)(?: moi| me)?(?: l| la| the)? (?:assistant(?: d)? installation|installation|setup(?: assistant)?)", p):
+        c.ouvre_dashboard('depart')
+        return ''
 
     # --- extensions
     if re.fullmatch(r"(?:(?:quelles?|liste|montre|donne|what|which|list|show)(?: moi| me)?(?: sont| are)? )?(?:tes|les|your|the)? ?(?:skills?|plugins?|extensions?|competences|serveurs mcp|mcp(?: servers?)?)(?: (?:as tu|tu as|do you have|installes?|installees|installed))?", p) and len(p.split()) > 1:

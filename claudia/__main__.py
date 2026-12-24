@@ -85,12 +85,18 @@ def installer(etape=None):
     for n in installation.ETAPES:
         if etape and n != etape:
             continue
+        if not etape and installation.presente(n):
+            continue
         print(installation.annonce(n))
         if not etape and input(tr('Télécharger ? (oui/non) ', 'Download? (yes/no) ')).strip().lower() not in ('oui', 'o', 'yes', 'y'):
             print(tr('Étape passée.', 'Step skipped.'))
             continue
         if subprocess.run(installation.commande(n), cwd=config.RACINE).returncode:
             dit(tr('Échec de cette étape.', 'This step failed.'), 1)
+    from claudia.cerveau import claude
+    exe = claude.programme()
+    if not etape and exe and not claude.connecte(exe) and input(tr('Connecter ton compte Claude maintenant ? (oui/non) ', 'Sign in to your Claude account now? (yes/no) ')).strip().lower() in ('oui', 'o', 'yes', 'y'):
+        subprocess.run([exe, 'auth', 'login'], env=claude.environnement())
     print(tr('Terminé. « claudia diagnostic » dit ce qui manque.', 'Done. "claudia doctor" lists what is missing.'))
 
 
@@ -130,7 +136,7 @@ def main(a=None):
   arreter tout         coupe aussi les taches de fond, qui pourront reprendre
   demander "…"         pose une question               dire "…"        fait parler Claudia
   parler               commence ou finit d'ecouter (a lier a un raccourci clavier du bureau)
-  installer [etape]    telecharge voix et transcription, avec ton accord
+  installer [etape]    installe ce qui manque (Claude Code, Git, voix…), avec ton accord
   diagnostic           ce qui est pret, ce qui manque  raccourci       ajoute Claudia au menu''',
         '''actions:
   start [service]      run core, voice and bubble      open [page]     open the dashboard
@@ -138,7 +144,7 @@ def main(a=None):
   stop all             also cut background tasks, which can be resumed
   ask "…"              ask a question                  say "…"         make Claudia speak
   talk                 start or finish listening (bind it to a desktop shortcut)
-  install [step]       download voice and transcription, with your consent
+  install [step]       install what is missing (Claude Code, Git, voice…), with your consent
   doctor               what is ready, what is missing  shortcut        add Claudia to the menu'''))
     p.add_argument('action', nargs='?', default='ouvrir')
     p.add_argument('reste', nargs='*')

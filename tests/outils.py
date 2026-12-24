@@ -37,7 +37,7 @@ class AvecCoeur(unittest.TestCase):
         self.git('init', '-q', '-b', 'main')
         self.git('add', '-A')
         self.git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'Premier')
-        config.change(**{k: v for k, (v, _) in config.CHOIX.items()} | {'racines': [str(self.p.parent)], 'projet': str(self.p)})
+        config.change(**{k: v for k, (v, _) in config.CHOIX.items()} | {'racines': [str(self.p.parent)], 'projet': str(self.p), 'assistant': False})
         projets.liste(True)
         self.c = c = Coeur(':memory:', lambda d: self.session(d, 'conversation'), self.session_tache)
         c.regard.sans_question = lambda: False  # aucun test ne regarde le vrai ecran
