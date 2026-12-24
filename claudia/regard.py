@@ -100,6 +100,7 @@ class Regard:
                 with open(d, 'w', encoding='utf8') as f:
                     json.dump({'jeton': r['jeton']}, f)
             self.place, self.p = r.get('place') or [], p
+            self.c.bus.dit('cligne', _role='bulle')  # GNOME n'envoie la premiere image qu'au premier changement a l'ecran
             threading.Thread(target=self._lit, args=(p,), daemon=True).start()
             threading.Thread(target=self._veille, args=(p,), daemon=True).start()
         self.c.dit_etat()
@@ -116,7 +117,9 @@ class Regard:
             if x:
                 x[1].update(r)
                 x[0].set()
-            elif r.get('erreur') == 'ferme':  # la personne a arrete le partage depuis le bureau : on ne rouvre pas dans son dos
+            elif r.get('erreur') != 'ferme':
+                self.c.log(f"regard : {r.get('erreur')} {r.get('detail', '')}")
+            else:  # la personne a arrete le partage depuis le bureau : on ne rouvre pas dans son dos
                 Path(JETON).unlink(missing_ok=True)
                 if config.lis('regard'):
                     config.change(regard=False)

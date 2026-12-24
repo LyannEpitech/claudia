@@ -191,7 +191,7 @@ def main():
             oeil.pixels()
             dit(pret=True)
         else:
-            Portail(oeil, r.get('jeton'))
+            oeil.portail = Portail(oeil, r.get('jeton'))  # a garder : sans sa connexion, le bureau arrete le partage
     except (GLib.Error, OSError) as x:
         dit(erreur='portail', detail=str(x)[:300])
         return

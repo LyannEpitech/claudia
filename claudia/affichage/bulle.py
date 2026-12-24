@@ -110,11 +110,22 @@ class Bulle:
             self.question = ''
         elif genre == 'fiche':
             self.fiche = d
+        elif genre == 'cligne':
+            threading.Thread(target=self.cligne, daemon=True).start()
         elif genre == 'dessin':
             self.formes, self.fin_formes, self.place = (self.formes if d['garder'] else []) + d['formes'], d['fin'], d['place']
             self.dessine()
         if genre == 'phrase' and not self.texte:
             self.fin = t
+
+    def cligne(self):
+        "Un point presque transparent, une seconde : l'ecran « change », et la capture recoit sa premiere image."
+        f, t = toile.Fenetre(), toile.Toile(2, 2)
+        t.boite(0, 0, 2, 2, 1, ('808080', .02))
+        for i in range(12):
+            f.montre(t, self.z[0] + i % 2, self.z[1])
+            time.sleep(.08)
+        f.cache()
 
     def dessine(self):
         if self.td:
