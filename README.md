@@ -8,7 +8,7 @@ Elle trouve tes projets, lance leurs tests, corrige, cherche, tient tes notes et
 
 ## Installer
 
-Il faut [Claude Code](https://code.claude.com/docs) connecté (`claude auth login`), et de préférence Git.
+Télécharge l'app et ouvre-la. À partir de la 0.1.1, un assistant installe au premier lancement ce qui manque (Claude Code, Git, voix, transcription), avec ton accord, puis ouvre la connexion à ton compte Claude. Il faut un abonnement Claude payant.
 
 | Système | Fichier | Ensuite |
 |---|---|---|
@@ -16,7 +16,9 @@ Il faut [Claude Code](https://code.claude.com/docs) connecté (`claude auth logi
 | Ubuntu, Debian | [Claudia-Linux-x64.deb](https://github.com/LyannEpitech/claudia/releases/latest/download/Claudia-Linux-x64.deb) | `sudo apt install ./Claudia-Linux-x64.deb` |
 | Autres Linux | [Claudia-Linux-x64.tar.gz](https://github.com/LyannEpitech/claudia/releases/latest/download/Claudia-Linux-x64.tar.gz) | décompresse, puis `./claudia/claudia ouvrir` |
 
-L'app contient son propre Python. La voix (63 Mo) et la transcription (465 Mo) se téléchargent depuis Réglages, Contrôle, quand tu le décides. L'installateur Windows n'est pas signé : Windows peut afficher un avertissement. Chaque [release](https://github.com/LyannEpitech/claudia/releases/latest) donne les empreintes et une preuve d'origine.
+L'app contient son propre Python. La voix (63 Mo) et la transcription (465 Mo) se téléchargent depuis l'assistant, quand tu le décides. L'installateur Windows n'est pas signé : Windows peut afficher un avertissement. Chaque [release](https://github.com/LyannEpitech/claudia/releases/latest) donne les empreintes et une preuve d'origine.
+
+Pour essayer les nouveautés avant tout le monde, prends la dernière version marquée « Pre-release » dans [toutes les versions](https://github.com/LyannEpitech/claudia/releases). Elle peut contenir des erreurs.
 
 *In English: Claudia is a voice assistant for people who code, for Linux and Windows. The app and its help are fully available in English; it follows your system language.*
 
@@ -47,7 +49,8 @@ Chaque téléchargement est annoncé avec sa taille et attend un oui : biblioth�
 | `claudia parler` | commence ou finit d'écouter, à lier à un raccourci clavier du bureau |
 | `claudia demander "…"` | pose une question depuis le terminal |
 | `claudia diagnostic` | dit ce qui est prêt et ce qui manque |
-| `claudia arreter` | arrête tout |
+| `claudia arreter` | arrête l'app ; les tâches de fond continuent |
+| `claudia arreter tout` | les coupe aussi, elles pourront reprendre |
 
 Chaque commande a aussi un nom anglais (`start`, `open`, `talk`, `ask`, `doctor`, `stop`). Depuis les sources sous Windows : `.venv\Scripts\python -m claudia …`.
 
@@ -127,7 +130,7 @@ Sur un portable Intel Core Ultra 7 255U, sans carte graphique, décembre 2026 :
 ```
 micro ─► voix (Whisper, Piper) ─┐                    ┌─► Claude Code ─► outils de Claudia
 dashboard ──────────────────────┼─► cœur (127.0.0.1) ┼─► commandes des projets
-bulle à l'écran ────────────────┘                    └─► tâches de fond, rappels, SQLite
+bulle à l'écran ────────────────┘                    └─► rappels, SQLite ◄─► tâches de fond (un programme chacune)
 ```
 
 | Fichier | Rôle |
@@ -135,8 +138,9 @@ bulle à l'écran ────────────────┘           
 | `claudia/coeur.py`, `serveur.py` | relie tout ; serveur local et sa protection |
 | `claudia/reflexes.py` | ordres immédiats |
 | `claudia/cerveau/` | session Claude, permissions, consignes, outils |
-| `claudia/projets.py`, `executions.py`, `taches.py` | projets, commandes, travail de fond |
-| `claudia/voix/`, `affichage/` | micro, transcription, voix ; bulle, dessins, capture de l'écran |
+| `claudia/projets.py`, `executions.py` | projets, commandes |
+| `claudia/taches.py`, `travail.py` | tâches de fond : suivi par le cœur, et programme séparé de chacune, reliés par la base SQLite |
+| `claudia/voix/`, `affichage/` | micro, transcription, voix ; fenêtre du dashboard (WebKitGTK ou WebView2), bulle, dessins, capture de l'écran |
 | `claudia/manuel/` | documentation, lue par la page Aide et par Claudia |
 | `claudia/regard.py` | ce que Claudia voit, et où elle dessine |
 | `claudia/page/` | dashboard, sans étape de construction |

@@ -85,13 +85,14 @@ def regles():
     """Claude Code accepte seul les simples lectures, sans poser de question. Ces regles l'obligent a en poser une pour les secrets d'un projet,
     et lui ferment les fichiers de Claudia (« // » : chemin complet)."""
     d = '//' + config.DONNEES.as_posix().lstrip('/')
-    prives = ('app.json*', 'reglages.json*', 'services.json*', 'partage-ecran.json*', 'extensions.json*', 'claudia.db*', '*.log', 'sessions/**')
+    prives = ('app.json*', 'reglages.json*', 'services.json*', 'partage-ecran.json*', 'extensions.json*', 'claudia.db*', '*.log', 'sessions/**', 'fenetre/**')
     return {'disableAllHooks': True, 'disableSkillShellExecution': True, 'disableBundledSkills': True, 'permissions': {'deny': [f'{o}({d}/{p})' for p in prives for o in ('Read', 'Edit')],
                             'ask': [f'Read({p})' for p in ('**/.env', '**/.env.*', '**/.netrc', '**/id_rsa', '**/id_ed25519', '~/.ssh/**', '~/.aws/**', '~/.gnupg/**')]
                             + [f'Bash(*{m}*)' for m in ('.env', '.ssh', '.aws', '.gnupg', '.netrc', 'id_rsa', 'id_ed25519')] if config.lis('garde') else []}}  # droits.py trie ensuite
 
 
-def commande(exe, consignes, modele, effort, origine):
+def commande(exe, consignes, modele, effort, origine, session=None, reprise=False):
+    "session : numero sous lequel Claude Code garde la memoire de cette session, pour la reprendre. Sans lui, rien n'est garde."
     d = Path(config.chemin('sessions'))
     d.mkdir(exist_ok=True)
     env = {k: v for k, v in os.environ.items() if k.startswith('CLAUDIA_')}
@@ -107,7 +108,7 @@ def commande(exe, consignes, modele, effort, origine):
     g.write_text(consignes, encoding='utf8')
     return [exe, '-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--model', modele, *(('--effort', effort) if effort else ()),
             '--append-system-prompt-file', str(g), '--tools', outils, '--strict-mcp-config', '--mcp-config', str(f), '--permission-mode', 'default', '--permission-prompt-tool', 'stdio',
-            '--settings', json.dumps(regles()), '--setting-sources', '', '--no-session-persistence', *([x for d in dossiers for x in ('--plugin-dir', d)] or ['--disable-slash-commands'])]
+            '--settings', json.dumps(regles()), '--setting-sources', '', *(('--resume' if reprise else '--session-id', session) if session else ('--no-session-persistence',)), *([x for d in dossiers for x in ('--plugin-dir', d)] or ['--disable-slash-commands'])]
 
 
 class Session:

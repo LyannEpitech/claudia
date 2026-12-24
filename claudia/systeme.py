@@ -1,10 +1,12 @@
 """Ce qui change entre Windows et Linux, hors son et dessin : processus, presse-papiers, bips, ouvertures, capture, dossiers. Bibliotheque standard seulement."""
+import json
 import os
 import shutil
 import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import wave
 from pathlib import Path
@@ -23,6 +25,16 @@ def lance_detache(arguments, **k):
     if WINDOWS:
         return subprocess.Popen([str(Path(sys.executable).with_name('pythonw.exe')), *arguments], creationflags=subprocess.CREATE_NEW_PROCESS_GROUP, **k)
     return subprocess.Popen([sys.executable, *arguments], start_new_session=True, **k)
+
+
+def lance_orphelin(arguments, dossier, sortie):
+    """Lance un programme qui n'est l'enfant de personne : tue() sur nous ne l'atteint pas. Un intermediaire le lance, puis se termine."""
+    code = ("import json, subprocess, sys; from claudia import systeme\n"
+            "with open(sys.argv[2], 'a') as f: systeme.lance_detache(json.loads(sys.argv[1]), stdin=subprocess.DEVNULL, stdout=f, stderr=f)")
+    try:
+        return not subprocess.run([python(), '-c', code, json.dumps(arguments), str(sortie)], cwd=dossier, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=SANS_FENETRE, timeout=30).returncode
+    except (OSError, subprocess.TimeoutExpired):
+        return False
 
 
 # --- processus
@@ -89,6 +101,25 @@ def tue(pid):
         while any(_commande(p) != [''] for p in L) and time.time() < fin:
             time.sleep(.02)
         L = [p for p in L if _commande(p) != ['']]
+
+
+# --- terminal
+def terminal(commande, env, fin):
+    "Ouvre un terminal visible sur cette commande. Il se ferme si elle reussit ; sinon il reste, avec le texte fin. Renvoie False si aucun terminal ne s'ouvre ici."
+    if WINDOWS:
+        subprocess.Popen('cmd /d /s /c "' + subprocess.list2cmdline(commande) + ' || pause"', creationflags=0x10, env=env)  # une nouvelle console
+        return True
+    c = ['sh', '-c', '"$@" || { printf "\\n%s" "$0"; read -r _; }', fin, *commande]
+    for t, *option in (('ptyxis', '--standalone', '--'), ('gnome-terminal', '--'), ('kgx', '--'), ('konsole', '-e'), ('xfce4-terminal', '-x'), ('tilix', '-e'), ('mate-terminal', '-x'), ('kitty',), ('alacritty', '-e'), ('foot',), ('wezterm', 'start', '--'), ('x-terminal-emulator', '-e'), ('xterm', '-e')):
+        if shutil.which(t):
+            p = subprocess.Popen([t, *option, *c], env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+            try:
+                if p.wait(1.5):  # pas d'ecran, option refusee : au suivant
+                    continue
+            except subprocess.TimeoutExpired:
+                threading.Thread(target=p.wait, daemon=True).start()
+            return True
+    return False
 
 
 # --- presse-papiers

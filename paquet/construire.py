@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tarfile
 import urllib.request
+import zipfile
 from pathlib import Path
 
 RACINE = Path(__file__).resolve().parent.parent
@@ -20,6 +21,9 @@ SOURCE = 'https://github.com/astral-sh/python-build-standalone/releases/download
 SYSTEME, EMPREINTE = {
     True: ('x86_64-pc-windows-msvc', '51ce1061f62891598a63d3adefd55d4e6381ac82f2d2dbc7fe352511789831da'),
     False: ('x86_64-unknown-linux-gnu', '482ab7e324d42b0701f9ae88a8a86e9591b84a9a89d69e91d760796474609aad')}[WINDOWS]
+# Le composant de Microsoft qui ouvre WebView2 dans notre fenetre (licence BSD, copiee a cote)
+WEBVIEW2 = 'https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.4443.33/microsoft.web.webview2.1.0.4443.33.nupkg'
+EMPREINTE_WEBVIEW2 = 'a570cb0767db31c525040c4f889aa32cedbd71ff92d5fc2e0e98b85f9530d44b'
 
 
 def lance(*c, **k):
@@ -27,15 +31,27 @@ def lance(*c, **k):
     subprocess.run([str(x) for x in c], check=True, **k)
 
 
+def telecharge(url, f, empreinte):
+    urllib.request.urlretrieve(url, f)
+    if hashlib.sha256(f.read_bytes()).hexdigest() != empreinte:
+        raise SystemExit(f"L'empreinte de {f.name} n'est pas celle attendue.")
+    return f
+
+
 def python_autonome(ou):
-    f = ou.parent / 'python.tar.gz'
-    urllib.request.urlretrieve(SOURCE.format(d=DATE, v=PYTHON, s=SYSTEME), f)
-    if hashlib.sha256(f.read_bytes()).hexdigest() != EMPREINTE:
-        raise SystemExit("L'empreinte du Python telecharge n'est pas celle attendue.")
+    f = telecharge(SOURCE.format(d=DATE, v=PYTHON, s=SYSTEME), ou.parent / 'python.tar.gz', EMPREINTE)
     with tarfile.open(f) as t:
         t.extractall(ou, filter='data')  # cree ou/python
     f.unlink()
     return ou / 'python' / ('python.exe' if WINDOWS else 'bin/python3')
+
+
+def webview2(ou):
+    f = telecharge(WEBVIEW2, ou / 'webview2.zip', EMPREINTE_WEBVIEW2)
+    with zipfile.ZipFile(f) as z:
+        (ou / 'WebView2Loader.dll').write_bytes(z.read('build/native/x64/WebView2Loader.dll'))
+        (ou / 'WebView2Loader-LICENSE.txt').write_bytes(z.read('LICENSE.txt'))
+    f.unlink()
 
 
 def assemble(ou, version):
@@ -54,6 +70,8 @@ def assemble(ou, version):
     (paquets / 'claudia.pth').write_text(os.path.relpath(app, paquets) + '\n', encoding='utf8')
     # -P : un fichier du dossier courant ne remplace jamais un module de Claudia. -s : rien de la personne ne s'y melange.
     if WINDOWS:
+        webview2(app / 'claudia' / 'affichage')
+        shutil.copy(RACINE / 'paquet' / 'claudia.ico', app / 'claudia' / 'affichage')
         (ou / 'bin').mkdir()
         (ou / 'bin' / 'claudia.cmd').write_text('@"%~dp0..\\python\\python.exe" -Ps -m claudia %*\r\n', encoding='ascii', newline='')
     else:
@@ -83,7 +101,7 @@ StartupWMClass=claudia-assistante
 ''', encoding='utf8')
     ko = sum(f.stat().st_size for f in r.rglob('*') if f.is_file() and not f.is_symlink()) // 1024
     (r / 'DEBIAN/control').write_text(f'''Package: claudia-assistante
-Version: {version}
+Version: {version.replace('-', '~')}
 Architecture: amd64
 Maintainer: LyannEpitech <226083668+LyannEpitech@users.noreply.github.com>
 Installed-Size: {ko}
@@ -99,7 +117,7 @@ Description: Assistante vocale, orientée code
 ''', encoding='utf8')
     # Avant une mise a jour ou un retrait : arrete les programmes de ce paquet, reconnus a leur chemin
     p = r / 'DEBIAN/prerm'
-    p.write_text("#!/bin/sh\npkill -f '^/opt/claudia/python/bin/python3 ' || true\nexit 0\n")
+    p.write_text("#!/bin/sh\npkill -f '^/opt/claudia/python/bin/python3 ' || true\npkill -f '^/usr/bin/python3 -Es /opt/claudia/app/' || true\nexit 0\n")
     p.chmod(0o755)
     lance('dpkg-deb', '--root-owner-group', '-Zxz', '--build', r, dist / 'Claudia-Linux-x64.deb')
     shutil.rmtree(r)
@@ -107,8 +125,8 @@ Description: Assistante vocale, orientée code
 
 def main():
     version = sys.argv[1]
-    if not re.fullmatch(r'\d+\.\d+\.\d+', version):
-        raise SystemExit('version attendue : 1.2.3')
+    if not re.fullmatch(r'\d+\.\d+\.\d+(-unstable\.\d+)?', version):
+        raise SystemExit('version attendue : 1.2.3 ou 1.2.3-unstable.4')
     travail, dist = RACINE / 'construction', RACINE / 'dist'
     for d in (travail, dist):
         shutil.rmtree(d, ignore_errors=True)

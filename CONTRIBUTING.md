@@ -34,8 +34,8 @@ Pour lancer ta copie : `.venv/bin/python -m claudia demarrer`. Elle partage les 
 
 | Branche | Rôle |
 |---|---|
-| `dev` | la branche par défaut : les pull requests arrivent ici |
-| `main` | ce qui est publié. Seule `dev` y est fusionnée, et chaque arrivée crée une release |
+| `dev` | la branche par défaut : les pull requests arrivent ici, et chaque arrivée crée une version instable |
+| `main` | ce qui est publié. Seule `dev` y est fusionnée, et chaque arrivée crée une version stable |
 
 1. Pars de `dev` : `git switch -c ma-correction dev`.
 2. Fais une pull request vers `dev`, sur un seul sujet.
@@ -56,6 +56,8 @@ Pour lancer ta copie : `.venv/bin/python -m claudia demarrer`. Elle partage les 
 ## Versions
 
 `claudia/__init__.py` contient la version de départ, par exemple `0.2.0`. Le dernier nombre augmente seul à chaque publication ; pour passer à `0.3`, on change ce fichier dans une pull request.
+
+Les versions instables s'appellent `0.1.1-unstable.1`, `0.1.1-unstable.2`… et précèdent la `0.1.1`. GitHub les marque « Pre-release » : les liens de téléchargement du README restent sur la version stable.
 
 `python paquet/construire.py 0.0.1` construit l'app du système courant dans `dist/`. Il télécharge un Python autonome (22 à 31 Mo) et les bibliothèques. Sous Windows, il faut Inno Setup 6.
 

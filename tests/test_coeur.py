@@ -43,7 +43,7 @@ class Conversation(AvecCoeur):
         config.change(permission='lecture')
         self.c.entend('modifie le fichier')
         attends(lambda: any('Refusé' in d for d in self.dits))
-        self.assertFalse(self.c.droits.en_attente())
+        attends(lambda: not self.c.droits.en_attente())
 
     def test_interruption_pile_au_meme_instant(self):
         "La permission est deja montree, mais la session ne l'a pas encore notee."
@@ -59,7 +59,7 @@ class Conversation(AvecCoeur):
         self.c.entend('supprime le dossier vieux')
         self.assertTrue(entre.wait(5))
         self.c.ligne.tais_toi()
-        self.assertFalse(self.c.droits.en_attente())
+        attends(lambda: not self.c.droits.en_attente())
 
     def test_interruption(self):
         "Une nouvelle phrase coupe la precedente ; une permission en attente tombe."
@@ -67,7 +67,7 @@ class Conversation(AvecCoeur):
         attends(self.c.droits.en_attente)
         self.c.entend('explique plutôt ce projet')
         attends(lambda: 'Voilà la réponse.' in self.dits)
-        self.assertFalse(self.c.droits.en_attente())
+        attends(lambda: not self.c.droits.en_attente())
         self.repos()
         self.c.entend('parle lentement')
         attends(lambda: 'Je commence.' in self.dits)
@@ -136,7 +136,7 @@ class Travaux(AvecCoeur):
         self.assertFalse(self.c.droits.en_attente('conversation'))
         self.c.taches.arrete(i)
         attends(lambda: self.c.liste_taches()[0]['etat'] == 'arretee')
-        self.assertFalse(self.c.droits.en_attente())
+        attends(lambda: not self.c.droits.en_attente())
 
     def test_rappel_sonne(self):
         self.c.rappels.ajoute(time.time() + .2, 'sortir')

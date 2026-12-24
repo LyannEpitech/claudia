@@ -1,10 +1,12 @@
 import { etat as langue, t, h, icone, api, alerte, fait, nom, heure, jour, quand, duree, rendu, diff, changement, onde } from './outils.js'
 import { extensions as pageExtensions } from './extensions.js'
+import { depart as pageDepart, manque } from './depart.js'
 
 const $ = s => document.querySelector(s)
 const M = { echanges: [], permissions: [], rappels: [], notes: [], executions: new Map(), taches: new Map(), projets: [], etat: {}, reglages: {}, vif: '', outils: [], images: [] }
-const VUES = { accueil, projets, taches, agenda, activite, extensions, reglages, aide }
+const VUES = { accueil, projets, taches, agenda, activite, extensions, reglages, aide, depart }
 const NOMS = () => ({ accueil: t('Accueil', 'Home'), projets: t('Projets', 'Projects'), taches: t('Tâches', 'Tasks'), agenda: t('Agenda', 'Planner'), activite: t('Activité', 'Activity'), extensions: t('Extensions', 'Extensions'), reglages: t('Réglages', 'Settings'), aide: t('Aide', 'Help') })
+const TITRES = () => ({ ...NOMS(), depart: t('Installation', 'Setup') }) // hors du menu
 let cible = '' // « taches/12 », « aide/voix » : ce qu'il faut ouvrir dans la page
 let vue = '', suivi = {}, choisi = null, brouillon = sessionStorage.getItem('brouillon') ?? ''
 sessionStorage.removeItem('brouillon')
@@ -26,9 +28,10 @@ function cadre () {
     ...(M.etat.regard ? [h('button.b.voit', { title: t("Claudia voit ton écran. Clique pour arrêter.", 'Claudia sees your screen. Click to stop.'), onclick: fait(() => api('/api/regard/fermer', {})) }, t("Voit l'écran", 'Sees the screen'))] : []),
     h('select', { 'aria-label': t('Projet actif', 'Active project'), onchange: fait(e => api('/api/projet', { chemin: e.target.value })) }, h('option', { value: '' }, t('Sans projet', 'No project')), L.map(x => h('option', { value: x.chemin, selected: x.chemin === p?.chemin }, x.nom))),
     h('select', { 'aria-label': t('Permissions', 'Permissions'), title: t('Ce que Claudia peut faire sans demander', 'What Claudia may do without asking'), onchange: fait(e => regle('permission', e.target.value)) }, Object.entries(MODES()).map(([k, x]) => h('option', { value: k, selected: k === M.reglages.permission }, x))))
-  document.title = (M.permissions.length ? '● ' : '') + `${NOMS()[vue] ?? ''} · Claudia`
+  document.title = (M.permissions.length ? '● ' : '') + `${TITRES()[vue]} · Claudia`
 }
-const regle = async (k, v) => { M.reglages = await api('/api/reglages', { [k]: v }); cadre(); suivi.reglages?.() }
+let demandes = 0
+const regle = async (k, v) => { const n = ++demandes, r = await api('/api/reglages', { [k]: v }); if (n === demandes) { M.reglages = r; cadre(); suivi.reglages?.() } } // une reponse en retard n'efface pas un choix plus recent
 function va () {
   const [v, x = ''] = location.hash.slice(1).split('/')
   cible = x
@@ -98,8 +101,8 @@ function accueil () {
       ligneOnde.mets(e.etat); msg.textContent = ETATS()[e.etat] ?? ''; arret.hidden = !e.occupe && e.etat !== 'parle'
       const p = e.etat === 'enregistre'
       parler.replaceChildren(icone('micro'), e.voix ? p ? t('Fini', 'Done') : t('Parler', 'Talk') : t('Démarrer la voix', 'Start voice')); parler.setAttribute('aria-pressed', p); parler.disabled = e.etat === 'demarre'
-      const x = { connexion: ['claude auth login', t('Claude Code n\'est pas connecté à ton compte. Dans un terminal : ', 'Claude Code is not signed in. In a terminal: ')], absent: ['https://code.claude.com/docs', t("Claude Code n'est pas installé : ", 'Claude Code is not installed: ')], limite: ['', t("La limite d'usage de ton abonnement Claude est atteinte. Les ordres simples marchent encore.", 'Your Claude plan limit is reached. Simple commands still work.')] }[e.connecte === false ? 'connexion' : e.connecte === null && e.panne ? 'absent' : e.panne]
-      panne.hidden = !x; if (x) panne.replaceChildren(x[1], x[0] ? h('code', null, x[0]) : '')
+      const x = { connexion: [true, t('Claude Code n\'est pas connecté à ton compte.', 'Claude Code is not signed in.')], absent: [true, t("Claude Code n'est pas installé.", 'Claude Code is not installed.')], limite: ['', t("La limite d'usage de ton abonnement Claude est atteinte. Les ordres simples marchent encore.", 'Your Claude plan limit is reached. Simple commands still work.')] }[e.connecte === false ? 'connexion' : e.connecte === null && e.panne ? 'absent' : e.panne]
+      panne.hidden = !x; if (x) panne.replaceChildren(x[1], x[0] ? h('a.b', { href: '#depart' }, t('Régler ça', 'Fix this')) : '')
     },
     cote () {
       const E = [...M.executions.values()].filter(x => !x.fin || Date.now() / 1000 - x.fin < 900).sort((a, b) => b.t - a.t).slice(0, 5), T = [...M.taches.values()].slice(0, 4)
@@ -165,7 +168,7 @@ function projets () {
       h('div.ligne', null, h('h1', null, D.nom), h('span.doux', null, D.langages.join(', ')), actif ? h('span.etat.cours.droite', null, t('Projet actif', 'Active project')) : h('button.b.fort.droite', { onclick: fait(() => api('/api/projet', { chemin: c })) }, t('Travailler dessus', 'Work on this'))),
       h('p.petit.doux.mono', null, D.chemin),
       h('div.ligne', null, h('button.b', { onclick: fait(() => api('/api/editeur', { chemin: c })) }, t("Ouvrir l'éditeur", 'Open editor')), h('button.b', { onclick: fait(() => api('/api/dossier', { chemin: c })) }, t('Ouvrir le dossier', 'Open folder'))),
-      h('section.carte.pile', null, h('h2', null, t('Commandes', 'Commands')), D.commandes.length ? h('div.commandes', null, D.commandes.map(k => h('button.b', { title: Array.isArray(k.commande) ? k.commande.join(' ') : k.commande, onclick: fait(async () => { const e = await api('/api/lancer', { chemin: c, nom: k.nom }); M.executions.set(e.id, e); ouvreSortie(e.id) }) }, k.nom))) : h('p.doux', null, t('Aucune commande reconnue.', 'No known commands.')), ajoutCommande(c, detail), zoneSortie),
+      h('section.carte.pile', null, h('h2', null, t('Commandes', 'Commands')), D.commandes.length ? h('div.commandes', null, D.commandes.map(k => h('button.b', { title: Array.isArray(k.commande) ? k.commande.join(' ') : k.commande, onclick: fait(async () => { const e = await api('/api/lancer', { chemin: c, nom: k.nom }); if (!M.executions.has(e.id)) M.executions.set(e.id, e); ouvreSortie(e.id) }) }, k.nom))) : h('p.doux', null, t('Aucune commande reconnue.', 'No known commands.')), ajoutCommande(c, detail), zoneSortie),
       h('section.carte', null, h('h2', null, 'Git'), !g ? h('p.doux', null, t('Ce dossier n\'est pas suivi par Git.', 'This folder is not tracked by Git.')) : [h('p.petit.doux', null, resume(g), g.dernier ? t(`. Dernier commit ${jour(g.dernier.t)} : ${g.dernier.message}`, `. Last commit ${jour(g.dernier.t)}: ${g.dernier.message}`) : ''),
         g.fichiers?.length ? h('ul.fichiers', null, g.fichiers.slice(0, 200).map(([s, f]) => h('li', null, h('button', { onclick: fait(async () => { fichier = fichier === f ? null : f; zoneDiff.replaceChildren(fichier ? diff((await api(`/api/diff?chemin=${encodeURIComponent(c)}&fichier=${encodeURIComponent(f)}`)).diff) : '') }) }, h('span.signe' + (/[A?]/.test(s) ? '.a' : /D/.test(s) ? '.s' : ''), null, /[A?]/.test(s) ? '+' : /D/.test(s) ? '−' : '~'), h('span.mono.coupe', null, f))))) : h('p', null, t('Rien à commiter.', 'Nothing to commit.')), zoneDiff]),
       h('section.carte.pile', null, h('h2', null, t('Confier une tâche', 'Hand over a task')), tache, h('div', null, h('button.b.fort', { onclick: fait(async () => { await api('/api/tache', { chemin: c, consigne: tache.value }); tache.value = ''; location.hash = 'taches' }) }, t('Lancer la tâche', 'Start the task'))))))
@@ -226,12 +229,12 @@ function taches () {
     activite (a) { const x = details.get(Number(a.origine.match(/^tache (\d+)$/)?.[1])); if (x?.e.open) x.charge() },
     projets: () => P.replaceChildren(...M.projets.map(p => h('option', { value: p.chemin, selected: p.chemin === M.etat.projet?.chemin }, p.nom))),
     tache () {
-      L.replaceChildren(...[...M.taches.values()].map(x => h('article.carte', null, h('div.ligne', null, etatTache(x), h('span.petit.doux', null, `${nom(x.projet)} · ${quand(x.t)}${x.fin ? ' · ' + duree(x.fin - x.t) : ''}`), x.fin ? null : h('button.b.mal.droite', { onclick: fait(() => api('/api/tache/arreter', { id: x.id })) }, t('Arrêter', 'Stop'))),
+      L.replaceChildren(...[...M.taches.values()].map(x => h('article.carte', null, h('div.ligne', null, etatTache(x), h('span.petit.doux', null, `${nom(x.projet)} · ${quand(x.t)}${x.fin ? ' · ' + duree((x.avant || 0) + x.fin - (x.depart || x.t)) : ''}`), ['arretee', 'interrompue', 'echec'].includes(x.etat) ? h('button.b.droite', { onclick: fait(() => api('/api/tache/reprendre', { id: x.id })) }, t('Reprendre', 'Resume')) : null, x.fin ? null : h('button.b.mal.droite', { onclick: fait(() => api('/api/tache/arreter', { id: x.id })) }, t('Arrêter', 'Stop'))),
         h('p', null, x.consigne.length > 280 ? x.consigne.slice(0, 280) + '…' : x.consigne), detail(x), x.resultat ? h('details', { open: ouverts.has(x.id), ontoggle: e => e.target.open ? ouverts.add(x.id) : ouverts.delete(x.id) }, h('summary', null, h('b', null, t('Compte rendu', 'Report'))), h('div.dit.claudia', null, rendu(x.resultat))) : null)))
       if (!M.taches.size) L.append(vide(t('Aucune tâche. Confie-en une ci-dessus, ou dis « Claudia, fais-le en arrière-plan ».', 'No tasks. Hand one over above, or say "Claudia, do it in the background".')))
     }
   }
-  return page(t('Tâches de fond', 'Background tasks'), t('Claude travaille sur un projet pendant que tu fais autre chose. Une tâche par projet, trois en même temps.', 'Claude works on a project while you do something else. One task per project, three at a time.'),
+  return page(t('Tâches de fond', 'Background tasks'), t('Claude travaille sur un projet pendant que tu fais autre chose. Elle continue même si Claudia est fermée. Une tâche par projet, trois en même temps.', 'Claude works on a project while you do something else. It keeps going even if Claudia is closed. One task per project, three at a time.'),
     h('div.pile', null, h('section.carte.pile', null, zone, h('div.ligne', { style: 'flex-wrap:nowrap' }, P, h('button.b.fort', { onclick: fait(async () => { await api('/api/tache', { chemin: P.value, consigne: zone.value }); zone.value = '' }) }, t('Lancer', 'Start')))), L))
 }
 
@@ -269,6 +272,7 @@ function activite () {
 
 // --- extensions
 function extensions () { return pageExtensions(M, suivi, page, regle) }
+function depart () { return pageDepart(M, suivi, page, regle) }
 
 // --- aide : la documentation que Claudia lit elle aussi
 function aide () {
@@ -358,7 +362,7 @@ function reglages () {
     h('section.carte', null, h('h2', null, t('Mémoire', 'Memory')), ligne(t('Ce que Claudia retient de toi', 'What Claudia remembers about you'), t('Relu à chaque conversation. Tu peux tout modifier.', 'Read at every conversation. You can edit all of it.'), memoire, true), h('div.ligne', null, h('button.b', { onclick: fait(async () => { await api('/api/memoire', { texte: memoire.value }); alerte(t('Mémoire gardée.', 'Memory saved.')) }) }, t('Garder', 'Save')),
       h('button.b.mal.droite', { onclick: fait(async () => { if (confirm(t('Effacer toute la conversation ? Impossible à annuler.', 'Erase the whole conversation? This cannot be undone.'))) { await api('/api/oublier', {}); M.echanges = []; alerte(t('Conversation effacée.', 'Conversation erased.')) } }) }, t('Effacer la conversation', 'Erase the conversation')))),
     h('section.carte', null, h('h2', null, t('Affichage', 'Display')), choix('langue', t('Langue', 'Language'), '', { '': t('Celle du système', 'System'), fr: 'Français', en: 'English' }), choix('theme', t('Thème', 'Theme'), '', { auto: t('Celui du système', 'System'), clair: t('Clair', 'Light'), sombre: t('Sombre', 'Dark') })),
-    h('section.carte', null, h('h2', null, t('Contrôle', 'Health check')), diag, h('p', null, h('a', { href: '#aide' }, t("Ouvrir l'aide", 'Open the help'))), h('p.petit.doux', null, `Claudia ${M.version}`, M.mesures?.mediane ? t(` · première phrase en ${duree(M.mesures.mediane)} (médiane des ${M.mesures.n} dernières réponses)`, ` · first sentence in ${duree(M.mesures.mediane)} (median of the last ${M.mesures.n} answers)`) : ''))))
+    h('section.carte', null, h('h2', null, t('Contrôle', 'Health check')), diag, h('p.ligne', null, h('a', { href: '#depart' }, t("Ouvrir l'assistant d'installation", 'Open the setup assistant')), h('a', { href: '#aide' }, t("Ouvrir l'aide", 'Open the help'))), h('p.petit.doux', null, `Claudia ${M.version}`, M.mesures?.mediane ? t(` · première phrase en ${duree(M.mesures.mediane)} (médiane des ${M.mesures.n} dernières réponses)`, ` · first sentence in ${duree(M.mesures.mediane)} (median of the last ${M.mesures.n} answers)`) : ''))))
 }
 
 // --- evenements du coeur
@@ -413,4 +417,9 @@ function branche () {
 addEventListener('hashchange', va)
 addEventListener('keydown', e => { if (e.key === 'Escape' && M.etat.occupe) api('/api/stop', {}).catch(alerte) })
 { const [v, x = ''] = location.hash.slice(1).split('/'); vue = VUES[v] ? v : 'accueil'; cible = x }
-charge().then(() => { branche(); chargeProjets().catch(alerte) }).catch(alerte)
+charge().then(() => {
+  branche()
+  chargeProjets().catch(alerte)
+  // Premier lancement : l'assistant s'ouvre s'il manque quelque chose, puis ne revient plus de lui-meme
+  if (M.reglages.assistant && vue === 'accueil') api('/api/diagnostic').then(r => { if (!manque(r)) return regle('assistant', false); if (vue === 'accueil' && !brouillon) location.hash = 'depart' }).catch(() => {})
+}).catch(alerte)

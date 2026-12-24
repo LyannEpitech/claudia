@@ -1,11 +1,12 @@
 import tests  # noqa: F401
 import os
 import re
+import tempfile
 import time
 import unittest
 from unittest import mock
 
-from claudia import __main__ as commandes, config, installation, manuel, reflexes
+from claudia import __main__ as commandes, config, installation, manuel, reflexes, systeme
 from claudia.bus import Bus
 from claudia.cerveau import consignes, droits, outils
 from tests.outils import AvecCoeur, attends
@@ -53,7 +54,8 @@ class Ordres(AvecCoeur):
         self.addCleanup(config.change, permission='libre', eveil=False, regard=False)
         self.c.regle_regard = self.c.arrete_tout = lambda: True
         self.c.executions.lance = lambda p, n, voix=False: mock.Mock(nom=n)
-        self.c.taches.arrete = lambda i: True
+        self.c.taches.arrete = self.c.taches.reprend = lambda i: True
+        self.c.taches.reprenable = lambda: {'id': 1, 'projet': str(self.p)}
         for l, x in (('fr', 'boutique'), ('en', 'boutique')):
             with mock.patch.dict(os.environ, {'CLAUDIA_LANGUE': l}):
                 p = next(y for _, t, y in manuel.parties() if t in ('Ordres immédiats', 'Immediate commands'))
@@ -204,6 +206,37 @@ class Pilotage(AvecCoeur):
         self.assertNotIn('tout va bien', x)
         with self.assertRaises(ValueError):  # ce coeur n'a pas ete lance par « claudia demarrer »
             self.o('service', nom='tout', action='relancer')
+
+    @unittest.skipIf(systeme.WINDOWS, 'terminaux de Linux')
+    def test_terminal_qui_ne_s_ouvre_pas(self):
+        "Un terminal qui meurt aussitot ne compte pas : le suivant est essaye, puis la page donne la commande."
+        with tempfile.TemporaryDirectory() as d:
+            def pose(n, corps):
+                p = os.path.join(d, n)
+                with open(p, 'w') as f:
+                    f.write('#!/bin/sh\n' + corps)
+                os.chmod(p, 0o755)
+            with mock.patch.object(systeme.shutil, 'which', lambda x: os.path.join(d, x) if os.path.exists(os.path.join(d, x)) else None):
+                env = {**os.environ, 'PATH': d + os.pathsep + os.environ['PATH']}
+                with mock.patch.dict(os.environ, env):
+                    pose('konsole', 'exit 1')
+                    self.assertFalse(systeme.terminal(['true'], env, 'fin'))
+                    pose('xterm', 'exec sleep 2')
+                    self.assertTrue(systeme.terminal(['true'], env, 'fin'))
+
+    def test_installe_a_la_suite(self):
+        "Une etape demandee pendant un telechargement attend son tour ; un echec n'arrete pas les autres."
+        faits = []
+
+        def c(e):
+            faits.append(e)
+            return [os.sys.executable, '-c', 'raise SystemExit("rate")' if e == 'git' else 'import time; time.sleep(.3)']
+        with mock.patch.object(installation, 'commande', c):
+            self.c.installation.lance('git', 'voix')
+            self.c.installation.lance('whisper', 'voix')
+            attends(lambda: self.c.installation.x['etat'] == 'echec')
+        self.assertEqual(faits, ['git', 'voix', 'whisper'])
+        self.assertEqual(self.c.installation.x['rates'], {'git': 'rate'})
 
     def test_telechargement(self):
         with mock.patch.object(installation, 'commande', lambda e: [os.sys.executable, '-c', 'raise SystemExit("pas de reseau")']):

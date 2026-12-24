@@ -22,7 +22,8 @@ outil('attendre', "Attend la fin d'une exécution et renvoie son verdict et sa s
 outil('arreter', 'Arrête une exécution.', ['id'], id={'type': 'integer'})
 outil('tache', "Confie un travail long à une session en arrière-plan, sur le projet actif ou un autre. La consigne doit se suffire à elle-même : objectif, fichiers, contraintes, ce qui prouve que c'est fini.", ['consigne'], consigne=T, projet=T)
 outil('taches', "Tâches de fond. Sans id : la liste, avec leur état. Avec id : tout le détail, même en cours : consigne, durée, chaque action et son résultat, ce qui attend un accord, compte rendu.", id=E)
-outil('tache_arreter', 'Arrête une tâche de fond.', ['id'], id=E)
+outil('tache_arreter', 'Arrête une tâche de fond. Elle pourra reprendre.', ['id'], id=E)
+outil('tache_reprendre', "Reprend une tâche arrêtée, interrompue ou en échec là où elle en était, avec sa mémoire. precision : ce que la personne ajoute.", ['id'], id=E, precision=T)
 outil('executions', "Dernières commandes lancées, avec leur numéro et leur verdict. « attendre » donne la sortie d'un numéro, même finie.")
 outil('commande_projet', "Garde pour un projet une commande que « lancer » connaîtra ensuite ; commande vide : la retire.", ['nom'], nom=T, commande=T, projet=T)
 outil('noter', 'Ajoute une note ; avec id, change son texte, la coche (fait) ou la supprime (enlever).', texte=T, id=E, fait=B, enlever=B)
@@ -49,16 +50,16 @@ outil('etat', "Ton état : version, programmes en marche, ce qui tourne, contrô
 outil('reglages', 'Tous tes réglages : valeur actuelle, valeurs possibles, effet ; et les modèles disponibles.')
 outil('regler', "Change un de tes réglages, à la demande de la personne. Ce qui te donne plus de pouvoir lui demande son accord.", ['nom', 'valeur'], nom=T, valeur={'description': 'valeur donnée comme possible par « reglages »'})
 outil('service', "Démarre, arrête ou relance ta voix ou ta bulle ; « tout » avec relancer te relance entièrement.", ['nom', 'action'], nom={'type': 'string', 'enum': ['voix', 'bulle', 'tout']}, action={'type': 'string', 'enum': ['demarrer', 'arreter', 'relancer']})
-outil('installer', 'Télécharge ce qui manque pour parler ou entendre, d\'après « etat ».', ['etape'], etape={'type': 'string', 'enum': ['dependances', 'voix', 'whisper']})
+outil('installer', 'Télécharge ce qui manque pour parler ou entendre, d\'après « etat ».', ['etape'], etape={'type': 'string', 'enum': ['git', 'dependances', 'voix', 'whisper']})
 outil('historique', "Retrouve ce qui s'est dit (conversation) ou ce que tu as fait (actions) ces 60 derniers jours, les plus récents d'abord. chercher : des mots.", quoi={'type': 'string', 'enum': ['conversation', 'actions']}, chercher=T, n=E)
 outil('conversation_effacer', 'Efface pour de bon toute la conversation enregistrée.')
-outil('montrer', "Ouvre une page du dashboard. precision : numéro d'une tâche (page taches) ou chapitre (page aide).", ['vue'], precision=T, vue={'type': 'string', 'enum': ['accueil', 'projets', 'taches', 'agenda', 'activite', 'extensions', 'reglages', 'aide']})
+outil('montrer', "Ouvre une page du dashboard. precision : numéro d'une tâche (page taches) ou chapitre (page aide). depart : l'assistant d'installation.", ['vue'], precision=T, vue={'type': 'string', 'enum': ['accueil', 'projets', 'taches', 'agenda', 'activite', 'extensions', 'reglages', 'aide', 'depart']})
 
 
 def appelle(nom, a):
     r = client.demande('/api/outil', {'nom': nom, 'a': a, 'origine': os.environ.get('CLAUDIA_ORIGINE', 'conversation')}, 300)
     if r is None:
-        raise OSError('le cœur de Claudia ne répond pas')
+        raise OSError("l'application Claudia est fermée, ses outils ne répondent pas. Une tâche de fond continue sans eux, avec les autres outils")
     if 'erreur' in r:
         raise ValueError(r['erreur'])
     return r['r']

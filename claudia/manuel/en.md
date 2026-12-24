@@ -3,15 +3,16 @@
 Claudia is an assistant for your computer, focused on code. You talk or write to her; she works in your projects and answers out loud. The reasoning goes through Claude Code, with your own Claude account.
 
 ## What you need
-Claude Code | Anthropic's program, installed and signed in with `claude auth login`. Without it, only immediate commands work.
+Claude Code | Anthropic's program, and a paid Claude plan: the free plan does not include it. Without it, only immediate commands work.
 Git | to see the state of your projects.
 A microphone | optional: everything also works in writing.
 
-## Installing voice
-On first launch, the voice and transcription are not on your PC yet.
-1. Open Settings, then the "Health check" card at the very bottom.
-2. Each missing item has a "Download" button with its size: 63 MB for the voice, 465 MB for transcription.
-3. Click. Voice restarts by itself at the end.
+## The setup assistant
+On first launch, if something is missing, the assistant opens. To see it again: "open the setup assistant", or Settings, "Health check".
+1. Untick what you do not want, then click "Install". The button gives the total size: Claude Code about 330 MB, the voice 63 MB, transcription 465 MB. You can leave the page, the installation goes on.
+2. Click "Sign in". A terminal opens with Anthropic's program, then your browser: you sign in directly with Anthropic. Claudia sees neither your password, nor your code, nor your sign-in key; she only asks Claude Code whether it is signed in.
+3. Click "Get started".
+Claude Code is installed with the official installer, in your personal folder. Git goes through the system, which may ask for your password in its own window. In a terminal, `claudia install` does the same.
 You can also ask Claudia in writing: "download what is missing". She waits for your OK before each download.
 
 ## First request
@@ -28,7 +29,7 @@ Herself | "speak faster", "switch to Opus", "how is the task going?", "how do I 
 
 # dashboard | The dashboard, page by page
 
-`claudia open`, or the Claudia icon in the applications menu, opens the window. At the top right, on every page: the active project and the permission mode. When Claudia sees the screen, a "Sees the screen" button also appears: one click stops her.
+`claudia open`, or the Claudia icon in the applications menu, opens Claudia's window; if there is one already, it comes back to the front. F5 reloads, Ctrl and + or − change the text size. External links open in your browser. If the system's web engine is missing (WebKitGTK 4.1 on Linux, WebView2 on Windows), a browser takes over. At the top right, on every page: the active project and the permission mode. When Claudia sees the screen, a "Sees the screen" button also appears: one click stops her.
 
 ## Home
 The conversation. At the bottom, the message box: Enter sends, Shift+Enter adds a line. You can paste or drop up to four images. The microphone button starts and stops listening; if voice is stopped, it starts it. Permission requests appear here. "Stop" cuts the current answer. On the right: the card Claudia displays, what is running and the next reminders.
@@ -37,7 +38,7 @@ The conversation. At the bottom, the message box: Enter sends, Shift+Enter adds 
 On the left, your projects, with a filter. On the right, the chosen project: "Work on this" makes it active; "Open editor" and "Open folder"; known commands, run with one click, with live output; the Git state, where clicking a file shows its changes; "Hand over a task".
 
 ## Tasks
-Background tasks: start one, stop it, open "Details" for the full instructions and every action taken, even while it works, and "Report" at the end.
+Background tasks: start one, stop it, resume it, open "Details" for the full instructions and every action taken, even while it works, and "Report" at the end.
 
 ## Planner
 Notes and reminders: add, tick, delete.
@@ -69,11 +70,11 @@ Time | "what time is it", "set a timer for 5 minutes", "remind me in 10 minutes 
 Notes | "take a note: …"
 Model | "switch to Opus", "use Sonnet for background tasks", "high effort", "which model are you using"
 Permissions | "free mode", "ask mode", "read only mode"
-Tasks | "stop the task", if there is only one
+Tasks | "stop the task", if there is only one; "resume the task"
 Screen | "keep an eye on the screen", "stop watching the screen", "clear the drawings"
 Extensions | "list your skills", "enable the skill X", "pause the plugin X"
 Speech | "stop", "repeat", "mute the microphone"
-Windows | "open the dashboard", "open the help"
+Windows | "open the dashboard", "open the help", "open the setup assistant"
 Any other sentence goes to Claude, including the same requests worded differently.
 
 ## Interrupting
@@ -101,7 +102,7 @@ Output is shown live. At the end, Claudia gives a verdict: number of tests passe
 
 # taches | Background tasks
 
-A background task is a separate Claude session. It works while the conversation stays free.
+A background task is a separate Claude session, in its own program. It works while the conversation stays free, and keeps going if you close the dashboard, stop Claudia or she restarts.
 
 ## Starting
 Say "do it in the background: …", or write the instructions on the Tasks or Projects page. Give the goal, the constraints and what proves it is done: the task cannot ask you a question.
@@ -110,10 +111,17 @@ Say "do it in the background: …", or write the instructions on the Tasks or Pr
 One task per project, three at a time. A task cannot start another one, change settings, or add an extension. It keeps the model and effort chosen for tasks when it started.
 
 ## Following
-Ask "how is the task going?": Claudia reads everything it did. On the Tasks page, "Details" shows the full instructions, each action with its time and result, and what it is waiting for. If an action needs permission, the question appears on Home and the task waits ten minutes at most.
+Ask "how is the task going?": Claudia reads everything it did. On the Tasks page, "Details" shows the full instructions, each action with its time and result, and what it is waiting for. If an action needs permission, the question appears on Home and the task waits ten minutes at most. With Claudia closed, a notification tells you and the task waits for your return; Claudia's own tools (reminders, notes, project commands) are unavailable to it until then.
 
 ## End and stop
-At the end, Claudia says the result, and the report stays on the page. A stopped task leaves already changed files as they are: review them with Git. If Claudia stops, her tasks stop too and are marked "interrupted": they do not resume by themselves and must be started again.
+At the end, Claudia says the result, and the report stays on the page. A stopped task leaves already changed files as they are: review them with Git. If a task ends while Claudia is closed, the result is said at the next start.
+
+`claudia stop` lets tasks work; `claudia stop all` cuts them too. Updating or removing the installed app cuts them.
+
+## Resuming
+A task that was stopped, interrupted (PC switched off, update) or failed keeps a "Resume" button on the Tasks page. You can also say "resume the task", and add a detail: "resume task 3, but leave the tests alone". It starts again with its memory, first checks where the files stand, and uses the model and effort set at that moment. If its memory is gone, it starts from the instructions and the list of what it already did. A task never resumes by itself.
+
+For this, Claude Code keeps the sessions of tasks on this PC, in `~/.claude/projects`, like your own sessions.
 
 # agenda | Notes, reminders and memory
 
@@ -225,14 +233,14 @@ Logs | they contain nothing of what is said.
 `~/.local/share/claudia` on Linux, `%LOCALAPPDATA%\Claudia` on Windows. Conversation, activity, tasks and commands older than 60 days are erased. Notes, upcoming reminders and memory stay.
 
 ## Erasing
-"Erase our conversation", or Settings, Memory. To delete everything: stop Claudia, then delete that folder.
+"Erase our conversation", or Settings, Memory. To delete everything: stop Claudia with `claudia stop all`, then delete that folder.
 
 # depannage | Troubleshooting
 
 First step: Settings, "Health check", or ask "what is wrong?". Claudia reads her state, her programs and her latest errors.
 
 ## She does not answer
-Look at "Claude account" in the health check. If it is missing, run `claude auth login` in a terminal. A message about a limit comes from your subscription: wait, or choose a lighter model.
+Look at "Claude account" in the health check. If it is missing, open the setup assistant and click "Sign in", or run `claude auth login` in a terminal. A message about a limit comes from your subscription: wait, or choose a lighter model.
 
 ## She does not hear
 1. Check that "Voice service" is running in Settings, Voice.
@@ -250,10 +258,11 @@ Add its parent folder in Settings, Projects.
 Share the screen again when the desktop asks. Drawings need the bubble: turn on "On-screen bubble".
 
 ## A page shows an error
-Reload it with F5. If it continues, say "restart yourself", or run `claudia restart`. Running background tasks will be cut.
+Reload it with F5. If it continues, say "restart yourself", or run `claudia restart`. Running background tasks keep going.
 
 ## Updating
 Download the latest version from https://github.com/LyannEpitech/claudia/releases/latest and install it over the current one: settings, notes and conversation stay. Claudia stops during installation. She does not check for new versions herself.
+Unstable versions (`0.1.1-unstable.2`, marked "Pre-release" on https://github.com/LyannEpitech/claudia/releases) bring new features earlier, possibly with bugs. The next stable version installs over them.
 
 ## Logs
 `coeur.log`, `voix.log` and `installation.log`, in the data folder.
@@ -262,7 +271,8 @@ Download the latest version from https://github.com/LyannEpitech/claudia/release
 
 ## Terminal commands
 `claudia start` | runs the core, the voice and the bubble; add a name (`coeur`, `voix`, `bulle`) for just one
-`claudia stop` | stops everything, or just one
+`claudia stop` | stops the app, or just one program; background tasks keep going
+`claudia stop all` | also cuts background tasks
 `claudia restart` | stops then starts
 `claudia status` | what is running
 `claudia open` | opens the dashboard; add a page, such as `claudia open taches`

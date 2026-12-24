@@ -38,6 +38,7 @@ CHOIX = {
     'projet': ('', str),
     'editeur': ('', str),
     'mcp': ([], list),                                      # serveurs MCP personnels ouverts a Claudia
+    'assistant': (True, bool),                              # propose l'installation de ce qui manque a l'ouverture du dashboard
     'theme': ('auto', ('auto', 'clair', 'sombre')),
 }
 RACINES = ('Documents', 'Projets', 'projets', 'Projects', 'projects', 'dev', 'code', 'src', 'repos', 'workspace', 'git')
@@ -104,6 +105,7 @@ SENS = {
     'projet': ('projet actif.', 'active project.'),
     'editeur': ("programme de l'éditeur de code. Vide : le premier trouvé.", 'code editor program. Empty: the first one found.'),
     'mcp': ('serveurs MCP de ton Claude Code ouverts à Claudia.', 'MCP servers from your Claude Code that Claudia may use.'),
+    'assistant': ("ouvre l'assistant d'installation au démarrage s'il manque quelque chose", 'opens the setup assistant at start if something is missing'),
     'theme': ('aspect du dashboard.', 'dashboard look.'),
 }
 

@@ -75,5 +75,10 @@ def arreter(noms=None, muet=False):
 
 
 def etat():
+    from claudia import taches
     for n in SERVICES:
         print(f'{n:7}', tr('en marche', 'running') if tourne(n) else tr('arrêté', 'stopped'))
+    b, L = taches.en_cours()
+    b.ferme()
+    for x in L:
+        print(tr(f"tâche {x['id']} en cours sur {os.path.basename(x['projet'])}", f"task {x['id']} running on {os.path.basename(x['projet'])}"))

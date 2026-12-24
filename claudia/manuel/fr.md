@@ -3,15 +3,16 @@
 Claudia est une assistante pour ton ordinateur, orientée code. Tu lui parles ou tu lui écris ; elle travaille dans tes projets et te répond à voix haute. Le raisonnement passe par Claude Code, avec ton propre compte Claude.
 
 ## Ce qu'il faut
-Claude Code | le programme d'Anthropic, installé et connecté avec `claude auth login`. Sans lui, seuls les ordres immédiats marchent.
+Claude Code | le programme d'Anthropic, et un abonnement Claude payant : l'offre gratuite n'y donne pas accès. Sans lui, seuls les ordres immédiats marchent.
 Git | pour voir l'état de tes projets.
 Un micro | facultatif : tout marche aussi à l'écrit.
 
-## Installer la voix
-Au premier lancement, la voix et la transcription ne sont pas encore sur le PC.
-1. Ouvre Réglages, puis la carte « Contrôle », tout en bas.
-2. Chaque élément qui manque a un bouton « Télécharger » avec sa taille : 63 Mo pour la voix, 465 Mo pour la transcription.
-3. Clique. La voix redémarre seule à la fin.
+## L'assistant d'installation
+Au premier lancement, s'il manque quelque chose, l'assistant s'ouvre. Pour le revoir : « ouvre l'assistant d'installation », ou Réglages, « Contrôle ».
+1. Décoche ce que tu ne veux pas, puis clique sur « Installer ». Le bouton donne la taille totale : Claude Code environ 330 Mo, la voix 63 Mo, la transcription 465 Mo. Tu peux quitter la page, l'installation continue.
+2. Clique sur « Se connecter ». Un terminal s'ouvre avec le programme d'Anthropic, puis ton navigateur : tu te connectes directement auprès d'Anthropic. Claudia ne voit ni ton mot de passe, ni ton code, ni ta clé de connexion ; elle demande seulement à Claude Code s'il est connecté.
+3. Clique sur « Commencer ».
+Claude Code s'installe avec l'installateur officiel, dans ton dossier personnel. Git passe par le système, qui peut demander ton mot de passe dans sa propre fenêtre. Dans un terminal, `claudia installer` fait la même chose.
 Tu peux aussi le demander à Claudia par écrit : « télécharge ce qui manque ». Elle attend ton accord avant chaque téléchargement.
 
 ## Première demande
@@ -28,7 +29,7 @@ Elle-même | « parle plus vite », « passe sur Opus », « où en est la tâch
 
 # dashboard | Le dashboard, page par page
 
-`claudia ouvrir`, ou l'icône Claudia du menu des applications, ouvre la fenêtre. En haut à droite, sur toutes les pages : le projet actif et le mode de permission. Quand Claudia voit l'écran, un bouton « Voit l'écran » apparaît aussi : un clic l'arrête.
+`claudia ouvrir`, ou l'icône Claudia du menu des applications, ouvre la fenêtre de Claudia ; s'il y en a déjà une, elle revient devant. F5 recharge, Ctrl et + ou − changent la taille du texte. Les liens extérieurs s'ouvrent dans ton navigateur. Si le moteur web du système manque (WebKitGTK 4.1 sous Linux, WebView2 sous Windows), un navigateur prend le relais. En haut à droite, sur toutes les pages : le projet actif et le mode de permission. Quand Claudia voit l'écran, un bouton « Voit l'écran » apparaît aussi : un clic l'arrête.
 
 ## Accueil
 La conversation. En bas, la zone de message : Entrée envoie, Maj+Entrée va à la ligne. On peut coller ou déposer jusqu'à quatre images. Le bouton du micro commence et finit d'écouter ; si la voix est arrêtée, il la démarre. Les demandes d'accord apparaissent ici. « Arrêter » coupe la réponse en cours. À droite : la fiche affichée par Claudia, ce qui tourne et les prochains rappels.
@@ -37,7 +38,7 @@ La conversation. En bas, la zone de message : Entrée envoie, Maj+Entrée va à 
 À gauche, tes projets, avec un filtre. À droite, le projet choisi : « Travailler dessus » le rend actif ; « Ouvrir l'éditeur » et « Ouvrir le dossier » ; les commandes connues, à lancer d'un clic avec leur sortie en direct ; l'état Git, un clic sur un fichier montre ses modifications ; « Confier une tâche ».
 
 ## Tâches
-Les tâches de fond : en lancer une, l'arrêter, ouvrir « Détail » pour la consigne entière et chaque action faite, même pendant qu'elle travaille, et « Compte rendu » à la fin.
+Les tâches de fond : en lancer une, l'arrêter, la reprendre, ouvrir « Détail » pour la consigne entière et chaque action faite, même pendant qu'elle travaille, et « Compte rendu » à la fin.
 
 ## Agenda
 Les notes et les rappels : ajouter, cocher, supprimer.
@@ -69,11 +70,11 @@ Temps | « quelle heure est-il », « minuteur de 5 minutes », « rappelle-moi 
 Notes | « prends note : … »
 Modèle | « passe sur Opus », « passe sur Sonnet pour les tâches de fond », « effort élevé », « quel modèle tu utilises »
 Permissions | « mode libre », « mode demander », « mode lecture seule »
-Tâches | « arrête la tâche », s'il n'y en a qu'une
+Tâches | « arrête la tâche », s'il n'y en a qu'une ; « reprends la tâche »
 Écran | « garde un œil sur l'écran », « ne regarde plus l'écran », « efface les dessins »
 Extensions | « quelles sont tes skills », « active la skill X », « mets en pause le plugin X »
 Parole | « stop », « répète », « coupe le micro »
-Fenêtres | « ouvre le dashboard », « ouvre l'aide »
+Fenêtres | « ouvre le dashboard », « ouvre l'aide », « ouvre l'assistant d'installation »
 Toute autre phrase part à Claude, y compris les mêmes demandes dites autrement.
 
 ## Couper
@@ -101,7 +102,7 @@ La sortie s'affiche en direct. À la fin, Claudia donne un verdict : nombre de t
 
 # taches | Tâches de fond
 
-Une tâche de fond est une session Claude à part. Elle travaille pendant que la conversation reste libre.
+Une tâche de fond est une session Claude à part, dans son propre programme. Elle travaille pendant que la conversation reste libre, et continue si tu fermes le dashboard, si tu arrêtes Claudia ou si elle se relance.
 
 ## Lancer
 Dis « fais-le en arrière-plan : … », ou écris la consigne dans la page Tâches ou Projets. Donne l'objectif, les contraintes et ce qui prouve que c'est fini : la tâche ne peut pas te poser de question.
@@ -110,10 +111,17 @@ Dis « fais-le en arrière-plan : … », ou écris la consigne dans la page Tâ
 Une tâche par projet, trois en même temps. Une tâche ne peut pas en lancer une autre, changer les réglages, ni ajouter une extension. Elle garde le modèle et l'effort choisis pour les tâches au moment où elle démarre.
 
 ## Suivre
-Demande « où en est la tâche ? » : Claudia lit tout ce qu'elle a fait. Dans la page Tâches, « Détail » montre la consigne entière, chaque action avec son heure et son résultat, et ce qu'elle attend. Si une action demande un accord, la question apparaît dans l'Accueil et la tâche attend dix minutes au plus.
+Demande « où en est la tâche ? » : Claudia lit tout ce qu'elle a fait. Dans la page Tâches, « Détail » montre la consigne entière, chaque action avec son heure et son résultat, et ce qu'elle attend. Si une action demande un accord, la question apparaît dans l'Accueil et la tâche attend dix minutes au plus. Claudia fermée, une notification prévient et la tâche attend ton retour ; les outils propres à Claudia (rappels, notes, commandes du projet) lui manquent jusque-là.
 
 ## Fin et arrêt
-À la fin, Claudia dit le résultat, et le compte rendu reste dans la page. Une tâche arrêtée laisse les fichiers déjà modifiés tels quels : regarde-les avec Git. Si Claudia s'arrête, ses tâches s'arrêtent aussi et sont marquées « interrompue » : elles ne reprennent pas seules, il faut les relancer.
+À la fin, Claudia dit le résultat, et le compte rendu reste dans la page. Une tâche arrêtée laisse les fichiers déjà modifiés tels quels : regarde-les avec Git. Si une tâche se termine quand Claudia est fermée, le résultat est dit au prochain démarrage.
+
+`claudia arreter` laisse les tâches travailler ; `claudia arreter tout` les coupe aussi. Mettre à jour ou retirer l'app installée les coupe.
+
+## Reprendre
+Une tâche arrêtée, interrompue (PC éteint, mise à jour) ou en échec garde un bouton « Reprendre » dans la page Tâches. Tu peux aussi dire « reprends la tâche », et ajouter une précision : « reprends la tâche 3, mais sans toucher aux tests ». Elle repart avec sa mémoire, vérifie d'abord où en sont les fichiers, et prend le modèle et l'effort réglés à ce moment-là. Si sa mémoire n'existe plus, elle repart de la consigne et de la liste de ce qu'elle a déjà fait. Une tâche ne reprend jamais seule.
+
+Pour cela, Claude Code garde la session des tâches sur ce PC, dans `~/.claude/projects`, comme tes propres sessions.
 
 # agenda | Notes, rappels et mémoire
 
@@ -225,14 +233,14 @@ Les journaux | ils ne contiennent rien de ce qui est dit.
 `~/.local/share/claudia` sous Linux, `%LOCALAPPDATA%\Claudia` sous Windows. Conversation, activité, tâches et commandes de plus de 60 jours s'effacent. Notes, rappels à venir et mémoire restent.
 
 ## Effacer
-« Efface notre conversation », ou Réglages, Mémoire. Pour tout supprimer : arrête Claudia, puis supprime ce dossier.
+« Efface notre conversation », ou Réglages, Mémoire. Pour tout supprimer : arrête Claudia avec `claudia arreter tout`, puis supprime ce dossier.
 
 # depannage | Dépannage
 
 Premier réflexe : Réglages, « Contrôle », ou demande « qu'est-ce qui ne va pas ? ». Claudia lit son état, ses programmes et ses dernières erreurs.
 
 ## Elle ne répond pas
-Regarde « Compte Claude » dans le contrôle. S'il manque, lance `claude auth login` dans un terminal. Un message sur une limite vient de ton abonnement : attends, ou choisis un modèle plus léger.
+Regarde « Compte Claude » dans le contrôle. S'il manque, ouvre l'assistant d'installation et clique sur « Se connecter », ou lance `claude auth login` dans un terminal. Un message sur une limite vient de ton abonnement : attends, ou choisis un modèle plus léger.
 
 ## Elle n'entend pas
 1. Vérifie que « Service vocal » est en marche dans Réglages, Voix.
@@ -250,10 +258,11 @@ Ajoute son dossier parent dans Réglages, Projets.
 Refais le partage d'écran quand le bureau le demande. Les dessins ont besoin de la bulle : active « Bulle à l'écran ».
 
 ## Une page affiche une erreur
-Recharge-la avec F5. Si ça continue, dis « relance-toi », ou lance `claudia relancer`. Les tâches de fond en cours seront coupées.
+Recharge-la avec F5. Si ça continue, dis « relance-toi », ou lance `claudia relancer`. Les tâches de fond en cours continuent.
 
 ## Mettre à jour
 Télécharge la dernière version sur https://github.com/LyannEpitech/claudia/releases/latest et installe-la par-dessus : réglages, notes et conversation restent. Claudia s'arrête pendant l'installation. Elle ne vérifie pas elle-même s'il existe une nouvelle version.
+Les versions instables (`0.1.1-unstable.2`, marquées « Pre-release » sur https://github.com/LyannEpitech/claudia/releases) donnent les nouveautés plus tôt, avec peut-être des erreurs. La version stable suivante s'installe par-dessus.
 
 ## Les journaux
 `coeur.log`, `voix.log` et `installation.log`, dans le dossier de données.
@@ -262,7 +271,8 @@ Télécharge la dernière version sur https://github.com/LyannEpitech/claudia/re
 
 ## Commandes du terminal
 `claudia demarrer` | lance le cœur, la voix et la bulle ; ajoute un nom (`coeur`, `voix`, `bulle`) pour un seul
-`claudia arreter` | arrête tout, ou un seul
+`claudia arreter` | arrête l'app, ou un seul programme ; les tâches de fond continuent
+`claudia arreter tout` | coupe aussi les tâches de fond
 `claudia relancer` | arrête puis démarre
 `claudia etat` | ce qui tourne
 `claudia ouvrir` | ouvre le dashboard ; ajoute une page, comme `claudia ouvrir taches`

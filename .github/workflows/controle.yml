@@ -1,8 +1,6 @@
 # Tout ce qui doit passer avant d'entrer dans dev ou main. La publication appelle ce meme fichier : ce qui est publie est ce qui a ete essaye.
 name: Contrôle
 on:
-  push:
-    branches: [dev]
   pull_request:
   workflow_call:
     inputs:
@@ -69,7 +67,7 @@ jobs:
     timeout-minutes: 25
     env:
       CLAUDIA_LANGUE: fr
-      VERSION: ${{ inputs.version || '0.0.1' }}
+      VERSION: ${{ inputs.version || '0.0.1-unstable.1' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -80,6 +78,13 @@ jobs:
       - run: python paquet/construire.py "$VERSION"
       - name: Le paquet s'installe, marche et se retire
         run: ./paquet/essai.sh "$VERSION"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: fenetre-linux
+          path: '*-linux.png'
+          if-no-files-found: warn
+          retention-days: 7
       - uses: actions/upload-artifact@v7
         with:
           name: app-linux
@@ -94,7 +99,7 @@ jobs:
     timeout-minutes: 25
     env:
       CLAUDIA_LANGUE: fr
-      VERSION: ${{ inputs.version || '0.0.1' }}
+      VERSION: ${{ inputs.version || '0.0.1-unstable.1' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -105,6 +110,13 @@ jobs:
       - run: python paquet/construire.py $env:VERSION
       - name: L'installateur s'installe, marche et se retire
         run: ./paquet/essai.ps1 $env:VERSION
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: fenetre-windows
+          path: '*-windows.png'
+          if-no-files-found: warn
+          retention-days: 7
       - uses: actions/upload-artifact@v7
         with:
           name: app-windows
