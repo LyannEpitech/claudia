@@ -5,7 +5,7 @@ import sys
 
 from claudia import client
 
-T, N = {'type': 'string'}, {'type': 'number'}
+T, N, E, B = {'type': 'string'}, {'type': 'number'}, {'type': 'integer'}, {'type': 'boolean'}
 ZONE = {'type': 'array', 'items': {'type': 'number'}, 'minItems': 4, 'maxItems': 4}
 OUTILS = {}
 
@@ -21,11 +21,15 @@ outil('lancer', "Lance une commande connue du projet : « tests », « construir
 outil('attendre', "Attend la fin d'une exécution et renvoie son verdict et sa sortie.", ['id'], id={'type': 'integer'}, secondes=N)
 outil('arreter', 'Arrête une exécution.', ['id'], id={'type': 'integer'})
 outil('tache', "Confie un travail long à une session en arrière-plan, sur le projet actif ou un autre. La consigne doit se suffire à elle-même : objectif, fichiers, contraintes, ce qui prouve que c'est fini.", ['consigne'], consigne=T, projet=T)
-outil('noter', 'Ajoute une note.', ['texte'], texte=T)
-outil('notes', 'Liste les notes.')
-outil('rappel', 'Pose un rappel, dit à voix haute le moment venu. Donne dans_minutes, ou a (AAAA-MM-JJ HH:MM, heure locale).', ['texte'], texte=T, dans_minutes=N, a=T)
-outil('rappels', 'Liste les rappels à venir.')
-outil('retenir', 'Garde un fait ou une préférence pour toutes les conversations futures. Jamais un secret.', ['fait'], fait=T)
+outil('taches', "Tâches de fond. Sans id : la liste, avec leur état. Avec id : tout le détail, même en cours : consigne, durée, chaque action et son résultat, ce qui attend un accord, compte rendu.", id=E)
+outil('tache_arreter', 'Arrête une tâche de fond.', ['id'], id=E)
+outil('executions', "Dernières commandes lancées, avec leur numéro et leur verdict. « attendre » donne la sortie d'un numéro, même finie.")
+outil('commande_projet', "Garde pour un projet une commande que « lancer » connaîtra ensuite ; commande vide : la retire.", ['nom'], nom=T, commande=T, projet=T)
+outil('noter', 'Ajoute une note ; avec id, change son texte, la coche (fait) ou la supprime (enlever).', texte=T, id=E, fait=B, enlever=B)
+outil('notes', 'Liste les notes et leur numéro.')
+outil('rappel', 'Pose un rappel, dit à voix haute le moment venu. Donne dans_minutes, ou a (AAAA-MM-JJ HH:MM, heure locale). Avec id, le déplace, change son texte ou le supprime (enlever).', texte=T, dans_minutes=N, a=T, id=E, enlever=B)
+outil('rappels', 'Liste les rappels à venir et leur numéro.')
+outil('retenir', 'Garde un fait ou une préférence pour toutes les conversations futures. Jamais un secret. Avec oublier (quelques mots de la ligne), retire un fait gardé.', fait=T, oublier=T)
 outil('ouvrir', "Ouvre une adresse web, un dossier, un fichier dans l'éditeur, une application par son nom, ou « editeur » pour le projet.", ['quoi'], quoi=T)
 outil('presse_papiers', 'Lit le presse-papiers, ou y copie un texte avec copier.', copier=T)
 outil('voir_ecran', "Image de l'écran, maintenant. Seulement si la question porte sur ce qui est affiché. Avec zone, un morceau agrandi, pour lire un petit texte ou viser juste. Avec depuis, les images des dernières secondes (30 au plus), pour « qu'est-ce qui vient de se passer ».",
@@ -40,7 +44,15 @@ outil('effacer_dessins', "Efface les dessins de l'écran.")
 outil('extensions', "Tes extensions : skills, plugins, serveurs MCP. Sans rien, la liste. Avec chercher, le catalogue de plugins. Avec examiner (lien GitHub, dossier, archive ou nom du catalogue), ce que la source contient et son poids.", chercher=T, examiner=T)
 outil('extension', "Change tes extensions ; la personne doit accepter. ajouter : source déjà examinée avec « extensions », et elements (noms) s'il y en a plusieurs. ecrire : crée une skill, avec nom, description (quand l'utiliser) et contenu (consignes en Markdown). serveur : ajoute un serveur MCP, avec nom et configuration (adresse, commande ou JSON), jamais une clé. activer, desactiver, enlever : nom.", ['action'],
       action={'type': 'string', 'enum': ['ajouter', 'ecrire', 'serveur', 'activer', 'desactiver', 'enlever']}, nom=T, source=T, elements={'type': 'array', 'items': T, 'maxItems': 100}, description=T, contenu=T, configuration=T)
-outil('montrer', 'Ouvre une page du dashboard.', ['vue'], vue={'type': 'string', 'enum': ['accueil', 'projets', 'taches', 'agenda', 'activite', 'extensions', 'reglages']})
+outil('documentation', "Ta documentation : comment tu fonctionnes, tes pages, tes réglages, tes commandes, tes limites, le dépannage. À lire avant de répondre sur toi. sujet : un chapitre (premiers, dashboard, voix, projets, taches, agenda, permissions, extensions, ecran, modeles, reglages, vieprivee, depannage, technique) ou des mots à chercher.", sujet=T)
+outil('etat', "Ton état : version, programmes en marche, ce qui tourne, contrôle de l'installation et dernières erreurs. Pour diagnostiquer une panne.")
+outil('reglages', 'Tous tes réglages : valeur actuelle, valeurs possibles, effet ; et les modèles disponibles.')
+outil('regler', "Change un de tes réglages, à la demande de la personne. Ce qui te donne plus de pouvoir lui demande son accord.", ['nom', 'valeur'], nom=T, valeur={'description': 'valeur donnée comme possible par « reglages »'})
+outil('service', "Démarre, arrête ou relance ta voix ou ta bulle ; « tout » avec relancer te relance entièrement.", ['nom', 'action'], nom={'type': 'string', 'enum': ['voix', 'bulle', 'tout']}, action={'type': 'string', 'enum': ['demarrer', 'arreter', 'relancer']})
+outil('installer', 'Télécharge ce qui manque pour parler ou entendre, d\'après « etat ».', ['etape'], etape={'type': 'string', 'enum': ['dependances', 'voix', 'whisper']})
+outil('historique', "Retrouve ce qui s'est dit (conversation) ou ce que tu as fait (actions) ces 60 derniers jours, les plus récents d'abord. chercher : des mots.", quoi={'type': 'string', 'enum': ['conversation', 'actions']}, chercher=T, n=E)
+outil('conversation_effacer', 'Efface pour de bon toute la conversation enregistrée.')
+outil('montrer', "Ouvre une page du dashboard. precision : numéro d'une tâche (page taches) ou chapitre (page aide).", ['vue'], precision=T, vue={'type': 'string', 'enum': ['accueil', 'projets', 'taches', 'agenda', 'activite', 'extensions', 'reglages', 'aide']})
 
 
 def appelle(nom, a):

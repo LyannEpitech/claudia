@@ -1,0 +1,15 @@
+name: Idée
+description: Une fonction ou une amélioration / A feature or an improvement
+labels: [enhancement]
+body:
+  - type: textarea
+    id: besoin
+    attributes:
+      label: Le besoin
+      description: Ce que tu cherches à faire, et ce qui te gêne aujourd'hui. *English is fine.*
+    validations:
+      required: true
+  - type: textarea
+    id: idee
+    attributes:
+      label: Ta proposition

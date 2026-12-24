@@ -44,7 +44,7 @@ class Pages(AvecServeur):
         self.c.note('claudia', 'Bonjour.\n\n### Titre\na | b\n```\n' + 'x' * 300 + '\n```\n<img src=x onerror="window.pirate=1">')
         for large in (1200, 375):
             self.ouvre(f'http://127.0.0.1:{self.port}/?cle={self.s.cle}', large)
-            for vue, texte in (('accueil', 'Bonjour.'), ('projets', 'boutique'), ('taches', 'Tâches de fond'), ('agenda', 'Notes et rappels'), ('activite', 'Activité'), ('extensions', 'Aucune skill pour'), ('reglages', "Demander avant l'irréversible")):
+            for vue, texte in (('accueil', 'Bonjour.'), ('projets', 'boutique'), ('taches', 'Tâches de fond'), ('agenda', 'Notes et rappels'), ('activite', 'Activité'), ('extensions', 'Aucune skill pour'), ('reglages', "Demander avant l'irréversible"), ('aide', 'Premiers pas')):
                 self.js(f'location.hash = {vue!r}')
                 self.montre(texte)
                 self.assertLessEqual(self.js('document.querySelector("#vue").scrollWidth - document.querySelector("#vue").clientWidth'), 0, (vue, large))
@@ -139,6 +139,35 @@ class Pages(AvecServeur):
             time.sleep(.3)
             self.s.fini = False
             attends(lambda: self.js('!window.ancienne && document.querySelector(".saisie textarea")?.value === "ma question"'))
+        self.propre()
+
+    def test_aide_et_detail(self):
+        "La documentation se cherche ; le detail d'une tache suit son travail et mene a l'accord."
+        self.ouvre(f'http://127.0.0.1:{self.port}/?cle={self.s.cle}&vue=aide/voix')
+        self.montre('Quatre façons de parler')
+        self.js('(z => { z.value = "PERMISSIÓN irreversible"; z.dispatchEvent(new InputEvent("input")) })(document.querySelector("input[type=search]"))')
+        self.montre('Les trois modes')
+        self.assertFalse(self.js('document.body.innerText.includes("Dépannage")'))
+        self.c.taches.lance('supprime le dossier vieux. ' + 'x' * 300 + ' FIN', self.p)
+        attends(self.c.droits.en_attente)
+        self.montre('Je peux supprimer des fichiers')
+        self.js('location.hash = "taches/1"')
+        self.montre('FIN')
+        self.montre('rm -r vieux')
+        self.montre('Attend ton accord')
+        self.c.droits.reponds(self.c.droits.en_attente()[0]['id'], False)
+        self.montre('refusé')
+        self.montre('Compte rendu')
+        self.assertTrue(self.js('[...document.querySelectorAll("details")].some(d => d.open)'))  # reste ouvert
+        self.propre()
+
+    def test_telecharger(self):
+        "Le bouton dit la taille ; l'echec se voit."
+        from claudia import installation
+        self.ouvre(f'http://127.0.0.1:{self.port}/?cle={self.s.cle}&vue=reglages')
+        with mock.patch.object(installation, 'commande', lambda e: [os.sys.executable, '-c', 'raise SystemExit("pas de reseau")']):
+            self.clique('Télécharger (63 Mo)')
+            self.montre('pas de reseau')
         self.propre()
 
     def test_landing(self):

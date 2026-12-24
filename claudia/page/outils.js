@@ -19,6 +19,7 @@ export function h (quoi, props, ...enfants) {
 
 const TRACES = {
   accueil: 'M4 5h16v11H9l-5 4z', projets: 'M3 6h6l2 2h10v11H3z', taches: 'M4 6h10M4 12h16M4 18h7M17 16l2 2 3-4', agenda: 'M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z', activite: 'M3 12h4l3-7 4 14 3-7h4',
+  aide: 'M9 9a3 3 0 1 1 4 2.8c-.7.3-1 .8-1 1.7M12 17.5v.5M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z',
   extensions: 'M9 4h6v5h5v11H4V9h5zM9 9h6',
   reglages: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5', micro: 'M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3', image: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4', stop: 'M7 7h10v10H7z', envoi: 'M12 20V5M6 11l6-6 6 6', croix: 'M6 6l12 12M18 6L6 18'
 }
@@ -80,7 +81,7 @@ export function rendu (texte) {
     if (!puce) ul = null
     if (!x || /^\|?[\s:|-]+$/.test(x)) continue
     if (titre) R.push(h('h3', null, enligne(titre[1])))
-    else if (paire) { if (!dl) R.push(dl = h('dl')); dl.append(h('dt', null, enligne(paire[1])), h('dd', null, enligne(paire[2]))) } else if (puce) { if (!ul) R.push(ul = h('ul')); ul.append(h('li', null, enligne(puce[1]))) } else R.push(h('p', null, enligne(x)))
+    else if (paire) { if (!dl) R.push(dl = h('dl')); dl.append(h('dt', null, enligne(paire[1])), h('dd', null, enligne(paire[2]))) } else if (puce) { const g = /^\d/.test(x) ? 'ol' : 'ul'; if (ul?.localName !== g) R.push(ul = h(g)); ul.append(h('li', null, enligne(puce[1]))) } else R.push(h('p', null, enligne(x)))
   }
   if (code) R.push(h('pre', null, code.join('\n')))
   return R

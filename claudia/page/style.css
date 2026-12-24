@@ -85,7 +85,7 @@ textarea { resize: vertical; line-height: 1.5 }
 .dit h3 { font-size: 14px; margin-top: 14px }
 .dit pre { background: var(--creux); padding: 11px 13px; border-radius: 10px; overflow: auto; position: relative }
 .dit :not(pre) > code { background: var(--creux); padding: 1px 5px; border-radius: 5px }
-.dit ul { padding-left: 20px }
+.dit :is(ul, ol) { padding-left: 20px }
 .dit dl { display: grid; grid-template-columns: fit-content(38%) minmax(0, 1fr); border-top: 1px solid var(--trait) }
 .dit dl > * { padding: 6px 14px 6px 0; border-bottom: 1px solid var(--trait) }
 .dit dt { color: var(--doux) }
@@ -161,6 +161,16 @@ details[open] > .dit, details[open] > .diff, details[open] > pre { margin-top: 1
 input[type=range] { accent-color: var(--plein); width: 100% }
 input[type=checkbox] { width: 19px; height: 19px; accent-color: var(--plein); flex: none }
 
+/* --- detail d'une tache, aide */
+.consigne { white-space: pre-wrap; overflow-wrap: anywhere }
+details > .pile { margin-top: 12px }
+details > .pile h3 { font-size: 14px; margin-bottom: 4px }
+.chapitre > summary h2 { margin: 0 } .chapitre > summary::after { content: '+'; color: var(--doux); font-size: 20px } .chapitre[open] > summary::after { content: '−' }
+.chapitre > summary { display: flex; justify-content: space-between; align-items: center }
+.chapitre .dit { max-width: 760px }
+.chapitre, article.carte { scroll-margin-top: 76px }
+progress { width: 150px; accent-color: var(--plein) }
+
 /* --- extensions */
 .champ { display: grid; gap: 5px }
 .champ b { font-size: 14px }
@@ -204,7 +214,7 @@ details.petit > summary { color: var(--cobalt); padding: 3px 0 }
   #nav .pastille { position: absolute; top: 3px; left: calc(50% + 6px) }
   .page { padding: 20px 16px 40px } .dits { padding: 18px 16px 8px } .pied { padding: 0 12px 12px }
   .rang:has(> .gestes) { flex-wrap: wrap } .gestes { width: 100% }
-  #nav a { min-width: 0; padding: 7px 0; font-size: 10px }
+  #nav a { min-width: 0; padding: 7px 0; font-size: 10px } #nav a[href='#aide'] { display: none }
   .projets { grid-template-columns: 1fr } .liste { border: 0 } .fiche { padding: 16px 16px 40px }
   .projets.ouvert .liste, .projets:not(.ouvert) .fiche { display: none }
   .reglage { grid-template-columns: 1fr } .reglage:has(> [type=checkbox]) { grid-template-columns: 1fr auto }

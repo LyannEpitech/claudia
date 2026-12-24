@@ -1,4 +1,5 @@
 """Un coeur complet, relie au faux Claude, dans un projet Git jetable."""
+import tests  # noqa: F401
 import subprocess
 import sys
 import tempfile
@@ -25,6 +26,8 @@ def attends(f, delai=15, etat=lambda: ''):
 
 class AvecCoeur(unittest.TestCase):
     def setUp(self):
+        if config.DONNEES != Path(tests.D).resolve():  # « claudia » importe avant « tests » : les reglages de la personne seraient ecrases
+            raise RuntimeError('importer « tests » avant « claudia » : ces essais viseraient les vraies données')
         self.t = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(self.t.cleanup)
         self.p = Path(self.t.name).resolve() / 'boutique'

@@ -149,6 +149,14 @@ def reflexe(t, c):
                 c.executions.arrete(e.id)
             return tr("C'est arrêté.", 'Stopped.') if L else tr('Rien ne tourne sur ce projet.', 'Nothing is running on this project.')
 
+    # --- taches de fond
+    if re.fullmatch(r"(?:arrete|annule|stoppe|stop|cancel)(?: la| ta| the| your)? (?:tache(?: de fond)?|background task|task)", p) and len(c.taches.L) == 1:
+        c.taches.arrete(next(iter(c.taches.L)))
+        return tr("J'arrête la tâche. Les fichiers déjà modifiés restent.", 'Stopping the task. Files already changed stay as they are.')
+    if re.fullmatch(r"(?:ouvr(?:e|ir)|affiche|montre|open|show)(?: moi| me)?(?: l| la| ton| the| your)? (?:aide|documentation|doc|manuel|help|manual)", p):
+        c.ouvre_dashboard('aide')
+        return ''
+
     # --- extensions
     if re.fullmatch(r"(?:(?:quelles?|liste|montre|donne|what|which|list|show)(?: moi| me)?(?: sont| are)? )?(?:tes|les|your|the)? ?(?:skills?|plugins?|extensions?|competences|serveurs mcp|mcp(?: servers?)?)(?: (?:as tu|tu as|do you have|installes?|installees|installed))?", p) and len(p.split()) > 1:
         v = extensions.liste()
@@ -174,7 +182,7 @@ def reflexe(t, c):
         return {'libre': tr("Mode libre : j'agis sans demander" + (", sauf pour l'irréversible." if config.lis('garde') else '.'), 'Free mode: I act without asking' + (', except when it cannot be undone.' if config.lis('garde') else '.')),
                 'demander': tr('Je te demanderai avant chaque modification.', 'I will ask before every change.'),
                 'lecture': tr('Lecture seule : je ne change plus rien.', 'Read only: I no longer change anything.')}[x]
-    if re.fullmatch(r"(?:ouvrir?|affiche|montre|open|show)(?: moi| me)?(?: le| ton| the| your)? (?:dashboard|tableau de bord|interface)", p):
+    if re.fullmatch(r"(?:ouvr(?:e|ir)|affiche|montre|open|show)(?: moi| me)?(?: le| ton| the| your)? (?:dashboard|tableau de bord|interface)", p):
         c.ouvre_dashboard()
         return ''
     return None

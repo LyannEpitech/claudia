@@ -6,6 +6,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import tests  # noqa: E402,F401  (en premier : il isole les donnees)
 from claudia import config  # noqa: E402
 from tests.outils import attends  # noqa: E402
 from tests.test_serveur import AvecServeur  # noqa: E402

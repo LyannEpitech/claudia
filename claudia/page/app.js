@@ -3,8 +3,9 @@ import { extensions as pageExtensions } from './extensions.js'
 
 const $ = s => document.querySelector(s)
 const M = { echanges: [], permissions: [], rappels: [], notes: [], executions: new Map(), taches: new Map(), projets: [], etat: {}, reglages: {}, vif: '', outils: [], images: [] }
-const VUES = { accueil, projets, taches, agenda, activite, extensions, reglages }
-const NOMS = () => ({ accueil: t('Accueil', 'Home'), projets: t('Projets', 'Projects'), taches: t('Tâches', 'Tasks'), agenda: t('Agenda', 'Planner'), activite: t('Activité', 'Activity'), extensions: t('Extensions', 'Extensions'), reglages: t('Réglages', 'Settings') })
+const VUES = { accueil, projets, taches, agenda, activite, extensions, reglages, aide }
+const NOMS = () => ({ accueil: t('Accueil', 'Home'), projets: t('Projets', 'Projects'), taches: t('Tâches', 'Tasks'), agenda: t('Agenda', 'Planner'), activite: t('Activité', 'Activity'), extensions: t('Extensions', 'Extensions'), reglages: t('Réglages', 'Settings'), aide: t('Aide', 'Help') })
+let cible = '' // « taches/12 », « aide/voix » : ce qu'il faut ouvrir dans la page
 let vue = '', suivi = {}, choisi = null, brouillon = sessionStorage.getItem('brouillon') ?? ''
 sessionStorage.removeItem('brouillon')
 const ligneOnde = onde()
@@ -29,9 +30,10 @@ function cadre () {
 }
 const regle = async (k, v) => { M.reglages = await api('/api/reglages', { [k]: v }); cadre(); suivi.reglages?.() }
 function va () {
-  const v = location.hash.slice(1)
+  const [v, x = ''] = location.hash.slice(1).split('/')
+  cible = x
   const nouvelle = VUES[v] ? v : 'accueil'
-  if (nouvelle !== vue) { vue = nouvelle; suivi = {}; dessine(); $('#vue').focus({ preventScroll: true }) }
+  if (nouvelle !== vue) { vue = nouvelle; suivi = {}; dessine(); $('#vue').focus({ preventScroll: true }) } else if (x) suivi.cible?.()
 }
 function dessine () {
   suivi = {}
@@ -49,7 +51,7 @@ function carteEchange (e) {
 }
 function permission (q) {
   const r = accord => fait(() => api('/api/permission', { id: q.id, accord }))
-  return h('section.permission', { 'aria-label': q.phrase }, h('h2', null, q.phrase), h('p.petit', null, [q.dossier, q.origine.startsWith('tache') ? t('tâche de fond', 'background task') : null, q.danger ? t('difficile à annuler', 'hard to undo') : null].filter(Boolean).join(' · ')),
+  return h('section.permission', { 'aria-label': q.phrase }, h('h2', null, q.phrase), q.but ? h('p', null, q.but) : null, h('p.petit', null, [q.dossier, q.origine.startsWith('tache') ? t('tâche de fond', 'background task') : null, q.danger ? t('difficile à annuler', 'hard to undo') : null].filter(Boolean).join(' · ')),
     changement(q.outil, q.detail) ?? h('pre', null, q.resume), h('div.ligne', null, h('button.b.fort', { onclick: r(true) }, t('Accepter', 'Allow')), h('button.b', { onclick: r(false) }, t('Refuser', 'Refuse')), h('span.petit.doux', null, t('ou réponds « oui » ou « non »', 'or answer "yes" or "no"'))))
 }
 function accueil () {
@@ -195,16 +197,37 @@ async function chargeProjets (neuf) {
 }
 
 // --- taches
-const etatTache = x => h('span.etat.' + ({ 'en cours': 'cours', finie: 'bon', echec: 'mal' }[x.etat] ?? 'nul'), null, x.fin ? { finie: t('finie', 'done'), echec: t('échec', 'failed'), arretee: t('arrêtée', 'stopped') }[x.etat] : x.etape || t('en cours', 'running'))
+const etatTache = x => h('span.etat.' + ({ 'en cours': 'cours', finie: 'bon', echec: 'mal' }[x.etat] ?? 'nul'), null, x.fin ? { finie: t('finie', 'done'), echec: t('échec', 'failed'), arretee: t('arrêtée', 'stopped'), interrompue: t('interrompue', 'interrupted') }[x.etat] : x.etape || t('en cours', 'running'))
 function taches () {
   const L = h('div.pile'), P = h('select', { 'aria-label': t('Projet', 'Project') }), zone = h('textarea', { rows: 3, 'aria-label': t('Tâche', 'Task'), placeholder: t('Exemple : écris les tests du module de paiement et corrige ce qui échoue', 'Example: write tests for the payment module and fix what fails') })
-  const ouverts = new Set()
+  const ouverts = new Set(), details = new Map()
+  // Le detail d'une tache garde son element : une mise a jour de la liste ne le referme pas
+  function detail (x) {
+    if (details.has(x.id)) return details.get(x.id).e
+    const dedans = h('div.pile'), e = h('details', { ontoggle: () => e.open && charge() }, h('summary', null, h('b', null, t('Détail', 'Details'))), dedans)
+    let occupe = false, encore = false
+    async function charge () {
+      if (occupe) { encore = true; return }
+      occupe = true
+      try {
+        const d = await api('/api/tache?id=' + x.id), bas = dedans.querySelector('.defile'), suit = !bas || bas.scrollHeight - bas.scrollTop - bas.clientHeight < 40, y = bas?.scrollTop ?? 0
+        const actions = h('div.defile', { tabIndex: 0, 'aria-label': t('Actions', 'Actions') }, d.actions.map(a => h('div.rang', null, h('time.petit.doux', null, heure(a.t)), h('div.corps.petit', null, h('b', null, a.outil.replace('mcp__claudia__', '').replaceAll('_', ' ')), ' ', h('span.mono', null, a.resume)), a.decision === 'refus' ? h('span.etat.garde', null, t('refusé', 'refused')) : a.ok === 0 ? h('span.etat.mal', null, t('échec', 'failed')) : null)))
+        dedans.replaceChildren(...[d.consigne.length > 280 ? h('div', null, h('h3', null, t('Consigne', 'Instructions')), h('p.consigne', null, d.consigne)) : null, d.attend.length ? h('p.etat.garde', null, t('Attend ton accord : ', 'Waiting for your OK: ') + d.attend.join(' ')) : null,
+          h('div', null, h('h3', null, t(`Actions (${d.actions.length})`, `Actions (${d.actions.length})`)), d.actions.length ? actions : h('p.petit.doux', null, t('Rien encore.', 'Nothing yet.'))), d.dit && !d.fin ? h('div', null, h('h3', null, t('En train de dire', 'Saying now')), h('div.dit.claudia', null, rendu(d.dit))) : null].filter(Boolean))
+        actions.scrollTop = suit && !d.fin ? actions.scrollHeight : y
+      } catch (z) { dedans.replaceChildren(h('p', null, z.message)) } finally { occupe = false; if (encore) { encore = false; setTimeout(charge, 400) } }
+    }
+    details.set(x.id, { e, charge })
+    return e
+  }
   suivi = {
-    pret () { this.projets(); this.tache(); chargeProjets() },
+    pret () { this.projets(); this.tache(); chargeProjets(); this.cible() },
+    cible () { const x = details.get(Number(cible)); if (x) { x.e.open = true; x.e.closest('article').scrollIntoView({ block: 'start' }) } },
+    activite (a) { const x = details.get(Number(a.origine.match(/^tache (\d+)$/)?.[1])); if (x?.e.open) x.charge() },
     projets: () => P.replaceChildren(...M.projets.map(p => h('option', { value: p.chemin, selected: p.chemin === M.etat.projet?.chemin }, p.nom))),
     tache () {
       L.replaceChildren(...[...M.taches.values()].map(x => h('article.carte', null, h('div.ligne', null, etatTache(x), h('span.petit.doux', null, `${nom(x.projet)} · ${quand(x.t)}${x.fin ? ' · ' + duree(x.fin - x.t) : ''}`), x.fin ? null : h('button.b.mal.droite', { onclick: fait(() => api('/api/tache/arreter', { id: x.id })) }, t('Arrêter', 'Stop'))),
-        h('p', null, x.consigne.length > 280 ? x.consigne.slice(0, 280) + '…' : x.consigne), x.resultat ? h('details', { open: ouverts.has(x.id), ontoggle: e => e.target.open ? ouverts.add(x.id) : ouverts.delete(x.id) }, h('summary', null, h('b', null, t('Compte rendu', 'Report'))), h('div.dit.claudia', null, rendu(x.resultat))) : null)))
+        h('p', null, x.consigne.length > 280 ? x.consigne.slice(0, 280) + '…' : x.consigne), detail(x), x.resultat ? h('details', { open: ouverts.has(x.id), ontoggle: e => e.target.open ? ouverts.add(x.id) : ouverts.delete(x.id) }, h('summary', null, h('b', null, t('Compte rendu', 'Report'))), h('div.dit.claudia', null, rendu(x.resultat))) : null)))
       if (!M.taches.size) L.append(vide(t('Aucune tâche. Confie-en une ci-dessus, ou dis « Claudia, fais-le en arrière-plan ».', 'No tasks. Hand one over above, or say "Claudia, do it in the background".')))
     }
   }
@@ -241,11 +264,37 @@ function activite () {
     if (!L.children.length) L.append(h('p.doux', null, t('Claude n\'a encore utilisé aucun outil.', 'Claude has not used any tool yet.')))
   }
   suivi = { pret: () => charge().catch(alerte), activite (a) { a.detail = typeof a.detail === 'string' ? JSON.parse(a.detail) : a.detail; const x = document.getElementById('a' + a.id); if (x) { const o = x.open, y = rang(a); y.open = o; x.replaceWith(y) } else { if (!L.querySelector('details')) L.replaceChildren(); L.prepend(rang(a)) } } }
-  return page(t('Activité', 'Activity'), t("Tout ce que Claude a lu, lancé ou modifié ici, et ce que tu as accepté ou refusé. Les entrées de plus de 90 jours s'effacent.", 'Everything Claude read, ran or changed here, and what you allowed or refused. Entries older than 90 days are erased.'), h('div.pile', null, L, h('div', null, plus)))
+  return page(t('Activité', 'Activity'), t("Tout ce que Claude a lu, lancé ou modifié ici, et ce que tu as accepté ou refusé. Les entrées de plus de 60 jours s'effacent.", 'Everything Claude read, ran or changed here, and what you allowed or refused. Entries older than 60 days are erased.'), h('div.pile', null, L, h('div', null, plus)))
 }
 
 // --- extensions
 function extensions () { return pageExtensions(M, suivi, page, regle) }
+
+// --- aide : la documentation que Claudia lit elle aussi
+function aide () {
+  const L = h('div.pile'), cherche = h('input', { type: 'search', placeholder: t('Chercher : micro, tâche, permission…', 'Search: microphone, task, permission…'), 'aria-label': t("Chercher dans l'aide", 'Search the help'), oninput: () => montre() })
+  const plat = x => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  let C = []
+  function montre () {
+    const M = plat(cherche.value).split(/\s+/).filter(Boolean)
+    let n = 0
+    for (const c of C) {
+      const oui = M.every(m => c.plat.includes(m))
+      c.e.hidden = !oui; n += oui
+      c.e.open = oui && (M.length ? true : c.cle === cible)
+    }
+    rien.hidden = n > 0
+  }
+  const rien = vide(t('Rien à ce sujet. Pose la question à Claudia sur la page Accueil.', 'Nothing about that. Ask Claudia on the Home page.'))
+  suivi = {
+    async pret () {
+      try { C = (await api('/api/aide')).L.map(c => ({ ...c, plat: plat(c.titre + ' ' + c.texte), e: h('details.carte.chapitre', { id: 'aide-' + c.cle }, h('summary', null, h('h2', null, c.titre)), h('div.dit', null, rendu(c.texte.replaceAll('« ', '«\u00a0').replaceAll(' »', '\u00a0»')))) })) } catch (x) { return alerte(x) }
+      L.replaceChildren(...C.map(c => c.e), rien); montre(); suivi.cible?.()
+    },
+    cible () { const c = C.find(c => c.cle === cible); if (c) { cherche.value = ''; montre(); c.e.scrollIntoView({ block: 'start' }) } }
+  }
+  return page(t('Aide', 'Help'), t("Claudia lit cette même documentation : tu peux aussi lui poser la question, ou lui demander de le faire à ta place.", 'Claudia reads this same documentation: you can also ask her, or ask her to do it for you.'), h('div.pile', null, cherche, L))
+}
 
 // --- reglages
 function reglages () {
@@ -273,13 +322,21 @@ function reglages () {
   const diag = h('div', null, h('p.doux', null, t('Contrôle en cours…', 'Checking…'))), micros = h('select', { onchange: g('micro') }, h('option', { value: R.micro }, R.micro || t('Celui du système', 'System default'))), memoire = h('textarea', { rows: 5, 'aria-label': t('Mémoire', 'Memory') })
   const racines = h('textarea', { rows: 3, onchange: fait(async e => { await regle('racines', e.target.value.split('\n').map(x => x.trim()).filter(Boolean)); await chargeProjets(true) }) })
   const PERM = { libre: [MODES().libre, t('Claudia agit tout de suite.', 'Claudia acts right away.')], demander: [MODES().demander, t('Elle demande avant chaque modification et chaque commande. Les simples lectures passent.', 'She asks before every change and every command. Plain reads go through.')], lecture: [MODES().lecture, t('Elle lit et explique, sans rien modifier.', 'She reads and explains, and changes nothing.')] }
+  // Un telechargement : la taille est sur le bouton, le clic est l'accord
+  const barre = h('progress', { max: 1, value: 0, 'aria-label': t('Téléchargement', 'Download') })
+  const telecharge = x => h('button.b.fort', { onclick: fait(async () => { await api('/api/installer', { etape: x.etape }) }) }, t(`Télécharger (${x.annonce.match(/\((.*?)\)$/)?.[1]})`, `Download (${x.annonce.match(/\((.*?)\)$/)?.[1]})`))
   suivi = {
+    memoire: () => { if (document.activeElement !== memoire) api('/api/memoire').then(r => { memoire.value = r.texte }).catch(alerte) },
+    installation (d) {
+      if (d.etat === 'en cours') { barre.value = d.part; const z = diag.querySelector(`[data-etape="${d.etape}"]`); if (z && !z.contains(barre)) z.replaceChildren(d.part ? barre : h('span.etat.cours', null, t('téléchargement…', 'downloading…'))); if (!d.part) barre.removeAttribute('value') } else { if (d.etat === 'echec') alerte(t('Le téléchargement a échoué : ', 'The download failed: ') + d.detail); suivi.pret() }
+    },
     reglages: remplit,
     pret () {
       api('/api/modeles').then(r => { catalogue = r.L; remplit() }).catch(alerte)
-      api('/api/memoire').then(r => { memoire.value = r.texte }).catch(alerte)
+      this.memoire()
       api('/api/diagnostic').then(r => {
-        diag.replaceChildren(...r.L.map(x => h('div.rang', null, h('span.etat.' + (x.ok ? 'bon' : 'mal'), null, x.ok ? t('prêt', 'ready') : t('manque', 'missing')), h('div.corps', null, x.nom, h('div.petit.doux.mono', null, x.ok ? x.detail : x.faire)))))
+        diag.replaceChildren(...r.L.map(x => h('div.rang', null, h('span.etat.' + (x.ok ? 'bon' : 'mal'), null, x.ok ? t('prêt', 'ready') : t('manque', 'missing')), h('div.corps', null, x.nom, h('div.petit.doux.mono', null, x.ok ? x.detail : x.annonce ?? x.faire)), !x.ok && x.etape ? h('div', { 'data-etape': x.etape }, telecharge(x)) : null)))
+        if (r.installation?.etat === 'en cours') suivi.installation?.(r.installation)
         racines.value = r.racines.join('\n')
         micros.replaceChildren(h('option', { value: '' }, t('Celui du système', 'System default')), ...r.micros.map(m => h('option', { value: m, selected: m === R.micro }, m)))
       }).catch(x => diag.replaceChildren(h('p', null, x.message)))
@@ -301,7 +358,7 @@ function reglages () {
     h('section.carte', null, h('h2', null, t('Mémoire', 'Memory')), ligne(t('Ce que Claudia retient de toi', 'What Claudia remembers about you'), t('Relu à chaque conversation. Tu peux tout modifier.', 'Read at every conversation. You can edit all of it.'), memoire, true), h('div.ligne', null, h('button.b', { onclick: fait(async () => { await api('/api/memoire', { texte: memoire.value }); alerte(t('Mémoire gardée.', 'Memory saved.')) }) }, t('Garder', 'Save')),
       h('button.b.mal.droite', { onclick: fait(async () => { if (confirm(t('Effacer toute la conversation ? Impossible à annuler.', 'Erase the whole conversation? This cannot be undone.'))) { await api('/api/oublier', {}); M.echanges = []; alerte(t('Conversation effacée.', 'Conversation erased.')) } }) }, t('Effacer la conversation', 'Erase the conversation')))),
     h('section.carte', null, h('h2', null, t('Affichage', 'Display')), choix('langue', t('Langue', 'Language'), '', { '': t('Celle du système', 'System'), fr: 'Français', en: 'English' }), choix('theme', t('Thème', 'Theme'), '', { auto: t('Celui du système', 'System'), clair: t('Clair', 'Light'), sombre: t('Sombre', 'Dark') })),
-    h('section.carte', null, h('h2', null, t('Contrôle', 'Health check')), diag, h('p.petit.doux', null, `Claudia ${M.version}`, M.mesures?.mediane ? t(` · première phrase en ${duree(M.mesures.mediane)} (médiane des ${M.mesures.n} dernières réponses)`, ` · first sentence in ${duree(M.mesures.mediane)} (median of the last ${M.mesures.n} answers)`) : ''))))
+    h('section.carte', null, h('h2', null, t('Contrôle', 'Health check')), diag, h('p', null, h('a', { href: '#aide' }, t("Ouvrir l'aide", 'Open the help'))), h('p.petit.doux', null, `Claudia ${M.version}`, M.mesures?.mediane ? t(` · première phrase en ${duree(M.mesures.mediane)} (médiane des ${M.mesures.n} dernières réponses)`, ` · first sentence in ${duree(M.mesures.mediane)} (median of the last ${M.mesures.n} answers)`) : ''))))
 }
 
 // --- evenements du coeur
@@ -329,6 +386,10 @@ const RECUS = {
   sonne (d) { alerte(d.texte) },
   montre (d) { window.focus(); if (d.vue) location.hash = d.vue },
   alerte (d) { alerte(d.texte) },
+  installation (d) { suivi.installation?.(d) },
+  memoire () { suivi.memoire?.() },
+  oubli () { M.echanges = []; if (vue === 'accueil') dessine() },
+  projets () { chargeProjets().catch(alerte) },
   extensions () { suivi.extensions?.() },
   reglages (d) { const l = M.reglages.langue, r = M.reglages.regard; M.reglages = d; if (l !== d.langue) charge(); else if (r !== d.regard && vue === 'reglages') dessine(); else { cadre(); suivi.reglages?.() } }
 }
@@ -351,5 +412,5 @@ function branche () {
 }
 addEventListener('hashchange', va)
 addEventListener('keydown', e => { if (e.key === 'Escape' && M.etat.occupe) api('/api/stop', {}).catch(alerte) })
-vue = VUES[location.hash.slice(1)] ? location.hash.slice(1) : 'accueil'
+{ const [v, x = ''] = location.hash.slice(1).split('/'); vue = VUES[v] ? v : 'accueil'; cible = x }
 charge().then(() => { branche(); chargeProjets().catch(alerte) }).catch(alerte)

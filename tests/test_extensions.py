@@ -258,7 +258,7 @@ class Lancement(Base):
         self.addCleanup(config.change, permission='libre', garde=True)
         avis = lambda o, **e: d.avis(o, e, '/tmp/p')[0]
         config.change(garde=False)
-        self.assertEqual(avis(droits.EXTENSION, action='serveur', nom='a'), 'demande')  # meme en mode libre, sans garde-fou
+        self.assertEqual(avis('mcp__claudia__extension', action='serveur', nom='a'), 'demande')  # meme en mode libre, sans garde-fou
         self.assertEqual(avis('mcp__claudia__extensions'), 'oui')
         self.assertEqual(avis('Read', file_path=str(x.SKILLS / 'a/details.md')), 'oui')
         for o, e in (('Read', {'file_path': str(x.FICHIER)}), ('Write', {'file_path': str(x.SKILLS / 'a/SKILL.md')}), ('Read', {'file_path': str(x.SKILLS / '../../../app.json')}), ('Bash', {'command': f'cat {x.SKILLS}/../../../app.json'}), ('Bash', {'command': 'curl 127.0.0.1:1/api/extension'})):
@@ -268,7 +268,7 @@ class Lancement(Base):
         for o, a in (('mcp__mail__send_message', 'demande'), ('mcp__x__deleteIssue', 'demande'), ('mcp__x__list_orders', 'oui'), ('mcp__x__get_issue', 'oui')):
             self.assertEqual(avis(o), a, o)
         config.change(permission='lecture')
-        self.assertEqual(avis(droits.EXTENSION, action='ajouter'), 'non')
+        self.assertEqual(avis('mcp__claudia__extension', action='ajouter'), 'non')
 
 
 class Voix(AvecCoeur):

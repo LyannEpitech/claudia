@@ -8,7 +8,21 @@ Elle trouve tes projets, lance leurs tests, corrige, cherche, tient tes notes et
 
 ## Installer
 
-Il faut Python 3.12 ou plus récent, Git, et [Claude Code](https://code.claude.com/docs) connecté (`claude auth login`).
+Il faut [Claude Code](https://code.claude.com/docs) connecté (`claude auth login`), et de préférence Git.
+
+| Système | Fichier | Ensuite |
+|---|---|---|
+| Windows 10 et 11 | [Claudia-Windows-x64.exe](https://github.com/LyannEpitech/claudia/releases/latest/download/Claudia-Windows-x64.exe) | ouvre-le ; aucun droit d'administrateur |
+| Ubuntu, Debian | [Claudia-Linux-x64.deb](https://github.com/LyannEpitech/claudia/releases/latest/download/Claudia-Linux-x64.deb) | `sudo apt install ./Claudia-Linux-x64.deb` |
+| Autres Linux | [Claudia-Linux-x64.tar.gz](https://github.com/LyannEpitech/claudia/releases/latest/download/Claudia-Linux-x64.tar.gz) | décompresse, puis `./claudia/claudia ouvrir` |
+
+L'app contient son propre Python. La voix (63 Mo) et la transcription (465 Mo) se téléchargent depuis Réglages, Contrôle, quand tu le décides. L'installateur Windows n'est pas signé : Windows peut afficher un avertissement. Chaque [release](https://github.com/LyannEpitech/claudia/releases/latest) donne les empreintes et une preuve d'origine.
+
+*In English: Claudia is a voice assistant for people who code, for Linux and Windows. The app and its help are fully available in English; it follows your system language.*
+
+### Depuis les sources
+
+Il faut aussi Python 3.12 ou plus récent, Git, et [Claude Code](https://code.claude.com/docs) connecté (`claude auth login`).
 
 Linux :
 
@@ -35,11 +49,19 @@ Chaque téléchargement est annoncé avec sa taille et attend un oui : biblioth�
 | `claudia diagnostic` | dit ce qui est prêt et ce qui manque |
 | `claudia arreter` | arrête tout |
 
-Chaque commande a aussi un nom anglais (`start`, `open`, `talk`, `ask`, `doctor`, `stop`). Sous Windows : `.venv\Scripts\python -m claudia …`.
+Chaque commande a aussi un nom anglais (`start`, `open`, `talk`, `ask`, `doctor`, `stop`). Depuis les sources sous Windows : `.venv\Scripts\python -m claudia …`.
 
 Pour parler : le bouton du dashboard, la touche à gauche du 1 maintenue, `claudia parler`, ou le mot « Claudia » si tu l'actives dans les réglages. Sous Wayland, la touche ne marche que devant une fenêtre X11 : préfère un raccourci du bureau.
 
 Ces ordres sont immédiats, sans Claude : *lance les tests, passe sur le projet X, état du projet, rappelle-moi dans 10 minutes de…, prends note…, quelle heure est-il, répète, stop, mode lecture seule, coupe le micro.*
+
+## Elle se pilote elle-même
+
+Tout ce que fait le dashboard, Claudia peut le faire quand tu le lui demandes : lire le détail d'une tâche de fond en cours, l'arrêter, changer un réglage, relancer sa voix, retrouver ce qui s'est dit, effacer la conversation, chercher ce qui ne va pas.
+
+« Comment je fais pour… ? » : elle lit sa propre documentation (`claudia/manuel/`, la même que la page **Aide**) avant de répondre, puis ouvre la bonne page. Les tests vérifient que les réglages, les commandes, les ordres vocaux et les principaux boutons cités existent.
+
+Ce qui élargit ses pouvoirs (mode plus permissif, garde-fou retiré, micro ouvert, nouvelle commande de projet, téléchargement) demande ton accord dans tous les modes dès que la demande passe par Claude.
 
 ## Permissions
 
@@ -87,7 +109,7 @@ L'image part avec ta phrase quand elle parle de l'écran, sans aller-retour. Sou
 - Le texte de tes demandes, et les fichiers que Claude lit, vont à Anthropic avec ton compte. Aucun autre service, aucune statistique.
 - Une image de l'écran part à Anthropic avec tout ce qui est visible, quand ta question porte dessus. Elle n'est pas écrite sur le disque.
 - Le dashboard n'écoute que sur `127.0.0.1` et demande une clé locale.
-- Tout est dans `~/.local/share/claudia` (Windows : `%LOCALAPPDATA%\Claudia`) : conversation, notes, réglages, mémoire. L'activité de plus de 90 jours s'efface.
+- Tout est dans `~/.local/share/claudia` (Windows : `%LOCALAPPDATA%\Claudia`) : conversation, notes, réglages, mémoire. Conversation, activité et tâches de plus de 60 jours s'effacent.
 
 ## Mesures
 
@@ -115,8 +137,10 @@ bulle à l'écran ────────────────┘           
 | `claudia/cerveau/` | session Claude, permissions, consignes, outils |
 | `claudia/projets.py`, `executions.py`, `taches.py` | projets, commandes, travail de fond |
 | `claudia/voix/`, `affichage/` | micro, transcription, voix ; bulle, dessins, capture de l'écran |
+| `claudia/manuel/` | documentation, lue par la page Aide et par Claudia |
 | `claudia/regard.py` | ce que Claudia voit, et où elle dessine |
 | `claudia/page/` | dashboard, sans étape de construction |
+| `paquet/` | construction et essai de l'app Linux et Windows |
 | `site/` | page de présentation, statique |
 
 Le cœur, le dashboard et la bulle n'utilisent que la bibliothèque standard de Python.
@@ -129,12 +153,16 @@ Le cœur, le dashboard et la bulle n'utilisent que la bibliothèque standard de 
 
 Les tests remplacent Claude par un programme qui parle le même protocole : ils ne consomment rien. `python scripts/captures.py` refait les images de la présentation.
 
+## Contribuer
+
+[CONTRIBUTING.md](CONTRIBUTING.md) explique la mise en place, les branches et les règles. Les pull requests visent `dev` ; chaque fusion de `dev` dans `main` publie une version. Une faille se signale [en privé](SECURITY.md).
+
 ## Limites connues
 
 - Voir l'écran sous Linux demande `python3-gi` et `gstreamer1.0-pipewire`, présents d'origine avec Ubuntu. Un seul écran à la fois, celui choisi au partage. Sans gestionnaire de composition (vieux X11), les dessins auraient un fond noir.
 - Sous Windows : l'écran principal seulement, et sans mémoire des 30 dernières secondes.
 - Whisper se trompe parfois sur les mots anglais. Ajoute les tiens dans Réglages, Mots à reconnaître.
-- Windows est couvert par les tests automatiques, pas encore par un essai à la voix.
+- Windows est couvert par les tests automatiques, installation comprise, pas encore par un essai à la voix.
 
 ## Licence
 

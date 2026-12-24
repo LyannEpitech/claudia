@@ -1,0 +1,125 @@
+# Tout ce qui doit passer avant d'entrer dans dev ou main. La publication appelle ce meme fichier : ce qui est publie est ce qui a ete essaye.
+name: Contrôle
+on:
+  push:
+    branches: [dev]
+  pull_request:
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: controle-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+env:
+  PYTHONIOENCODING: utf-8
+jobs:
+  tests:
+    name: Tests (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    env:
+      CLAUDIA_NAVIGATEUR: 1
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: python -m pip install "numpy>=2,<3"
+      - run: python -m unittest discover -s tests -t .
+
+  sources:
+    name: Depuis les sources (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    env:
+      CLAUDIA_LANGUE: fr
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: python -m claudia installer dependances
+      - run: python -m claudia installer voix
+      - name: Le cœur démarre, répond, et la voix parle dans un fichier
+        run: |
+          python -m claudia demarrer coeur
+          python -m claudia etat
+          python -c "import os; from claudia.voix.service import Parleur; Parleur()._piper()('Bonjour.', 'essai.wav'); assert os.path.getsize('essai.wav') > 10000"
+          python -m claudia arreter
+
+  app-linux:
+    name: App Linux
+    runs-on: ubuntu-22.04
+    timeout-minutes: 25
+    env:
+      CLAUDIA_LANGUE: fr
+      VERSION: ${{ inputs.version || '0.0.1' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: python paquet/construire.py "$VERSION"
+      - name: Le paquet s'installe, marche et se retire
+        run: ./paquet/essai.sh "$VERSION"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: app-linux
+          path: dist/*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  app-windows:
+    name: App Windows
+    runs-on: windows-latest
+    timeout-minutes: 25
+    env:
+      CLAUDIA_LANGUE: fr
+      VERSION: ${{ inputs.version || '0.0.1' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: python paquet/construire.py $env:VERSION
+      - name: L'installateur s'installe, marche et se retire
+        run: ./paquet/essai.ps1 $env:VERSION
+      - uses: actions/upload-artifact@v7
+        with:
+          name: app-windows
+          path: dist/*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  bilan:
+    name: Tout est bon
+    if: always()
+    needs: [tests, sources, app-linux, app-windows]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - run: test "$RATES" = false
+        env:
+          RATES: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped') }}

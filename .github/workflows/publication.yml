@@ -1,0 +1,64 @@
+# Chaque arrivee sur main publie une version : controle complet, app Linux et Windows, puis release GitHub.
+name: Publication
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['*.md', 'site/**', 'tests/**', '.github/ISSUE_TEMPLATE/**', '.github/*.md']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: publication
+  cancel-in-progress: false
+jobs:
+  version:
+    name: Numéro de version
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: v
+        run: echo "version=$(python3 paquet/version.py)" | tee -a "$GITHUB_OUTPUT"
+
+  controle:
+    needs: version
+    uses: ./.github/workflows/controle.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+
+  publier:
+    name: Publier
+    needs: [version, controle]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: v${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          pattern: app-*
+          merge-multiple: true
+      - name: Empreintes
+        run: cd dist && ls Claudia-Linux-x64.deb Claudia-Linux-x64.tar.gz Claudia-Windows-x64.exe && sha256sum Claudia-* | tee SHA256SUMS
+      - name: Preuve d'origine
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-checksums: dist/SHA256SUMS
+      - name: Release
+        run: gh release create "$TAG" dist/* --target "$GITHUB_SHA" --title "Claudia ${TAG#v}" --notes-file paquet/notes.md --generate-notes --latest

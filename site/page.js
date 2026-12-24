@@ -69,6 +69,6 @@ const systeme = s => { document.querySelectorAll('[data-os]').forEach(b => b.set
 document.querySelectorAll('[data-os]').forEach(b => { b.onclick = () => systeme(b.dataset.os) })
 if (/Windows/.test(navigator.userAgent)) systeme('windows')
 $('#copier').onclick = async () => {
-  try { await navigator.clipboard.writeText($('[data-pour]:not([hidden])').textContent); $('#copier').textContent = 'Copié' } catch { $('#copier').textContent = 'Sélectionne le texte' }
+  try { await navigator.clipboard.writeText($('.code code').textContent); $('#copier').textContent = 'Copié' } catch { $('#copier').textContent = 'Sélectionne le texte' }
   setTimeout(() => { $('#copier').textContent = 'Copier' }, 2000)
 }

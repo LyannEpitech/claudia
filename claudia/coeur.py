@@ -1,16 +1,16 @@
 """Le coeur de Claudia : relie la voix, le dashboard, Claude, les projets, les rappels et les permissions. Un seul processus, une seule base."""
 import json
-import os
 import re
 import shutil
+import subprocess
 import threading
 import time
 from pathlib import Path
 
-from claudia import __version__, config, extensions, projets, reflexes, systeme
+from claudia import __version__, config, extensions, installation, manuel, projets, reflexes, services, systeme
 from claudia.base import Base
 from claudia.bus import Bus
-from claudia.cerveau import claude, consignes
+from claudia.cerveau import claude, consignes, modeles
 from claudia.cerveau.droits import Droits
 from claudia.cerveau.ligne import Ligne
 from claudia.config import tr
@@ -34,6 +34,7 @@ class Coeur:
         self.rappels = Rappels(self.base, self.bus, self.sonne)
         self.ligne = Ligne(self, fabrique)
         self.regard = Regard(self)
+        self.installation = installation.Installation(self)
 
     def demarre(self):
         self.rappels.demarre()
@@ -140,6 +141,40 @@ class Coeur:
         self.ligne.prepare()
         self.dit_etat()
 
+    def regle(self, **d):
+        "Change des reglages, et fait ce qui va avec."
+        avant = config.tout()
+        config.change(**d)
+        self.reglages_changes()
+        if 'regard' in d:
+            threading.Thread(target=self.regle_regard, daemon=True).start()
+        if d.get('bulle', avant['bulle']) != avant['bulle'] and services.tourne('coeur'):
+            threading.Thread(target=services.demarrer if d['bulle'] else services.arreter, args=(['bulle'], True), daemon=True).start()
+        return config.tout()
+
+    def oublie_conversation(self):
+        with self.base.verrou:
+            self.base.c.execute('delete from echanges')
+            self.base.c.commit()
+        self.ligne.signature = None
+        self.ligne.prepare()
+        self.bus.dit('oubli', _role='page')
+
+    def relance(self):
+        "Se relance entierement, une fois la reponse en cours finie et dite."
+        L = [n for n in services.SERVICES if services.tourne(n)]
+        if 'coeur' not in L:
+            raise ValueError("impossible ici : le cœur n'a pas été lancé par « claudia demarrer »")
+
+        def attend():
+            fin, calme = time.time() + 40, 0
+            while time.time() < fin and calme < 8:
+                time.sleep(.25)
+                calme = 0 if self.ligne.occupe or self.etat()['etat'] == 'parle' else calme + 1
+            # un intermediaire qui se termine aussitot : la relance n'est plus notre enfant, et survit a notre arret
+            systeme.lance_detache(['-c', f"from claudia import systeme; systeme.lance_detache(['-m', 'claudia', 'relancer', *{L!r}])"], cwd=config.RACINE, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        threading.Thread(target=attend, daemon=True).start()
+
     def note_ajoute(self, texte):
         i = self.base.ajoute('notes', t=time.time(), texte=texte[:5000], projet=str(projets.actif() or ''))
         self.bus.dit('notes', L=self.notes())
@@ -149,6 +184,7 @@ class Coeur:
         return self.base.lis('select * from notes order by fait, id desc limit 500')
 
     def ouvre_dashboard(self, vue=''):
+        "vue : une page, ou page/precision (« taches/12 », « aide/permissions »)."
         if self.bus.presents('page'):
             self.bus.dit('montre', _role='page', vue=vue)
         else:
@@ -160,7 +196,6 @@ class Coeur:
             systeme.ouvre(str(fichier or p))
             return 'gestionnaire de fichiers'
         import shlex
-        import subprocess
         c = shlex.split(e, posix=not systeme.WINDOWS)
         c[0] = shutil.which(c[0]) or c[0]
         subprocess.Popen([*c, str(p), *([str(fichier)] if fichier else [])], **({'creationflags': systeme.SANS_FENETRE} if systeme.WINDOWS else {'start_new_session': True}), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -214,11 +249,11 @@ class Coeur:
              {'nom': tr('Compte Claude', 'Claude account'), 'ok': bool(self.connecte), 'detail': '', 'faire': '' if self.connecte else 'claude auth login'}]
         for m, n in (('faster_whisper', tr('Reconnaissance vocale', 'Speech recognition')), ('piper_tts', tr('Synthèse vocale', 'Speech synthesis'))):
             ok = importlib.util.find_spec(m) is not None
-            L.append({'nom': n, 'ok': ok, 'detail': m, 'faire': '' if ok else 'python -m claudia installer dependances'})
+            L.append({'nom': n, 'ok': ok, 'detail': m, 'faire': '' if ok else 'claudia installer dependances', 'etape': 'dependances'})
         v = config.fichier_voix()
-        L.append({'nom': tr('Fichier de voix', 'Voice file'), 'ok': v.exists(), 'detail': v.name, 'faire': '' if v.exists() else 'python -m claudia installer voix'})
-        w = modele_whisper()
-        L.append({'nom': tr('Modèle de transcription', 'Transcription model'), 'ok': w, 'detail': 'whisper ' + config.lis('whisper'), 'faire': '' if w else 'python -m claudia installer whisper'})
+        L.append({'nom': tr('Fichier de voix', 'Voice file'), 'ok': v.exists(), 'detail': v.name, 'faire': '' if v.exists() else 'claudia installer voix', 'etape': 'voix'})
+        w = installation.modele_whisper()
+        L.append({'nom': tr('Modèle de transcription', 'Transcription model'), 'ok': w, 'detail': 'whisper ' + config.lis('whisper'), 'faire': '' if w else 'claudia installer whisper', 'etape': 'whisper'})
         L.append({'nom': 'Git', 'ok': bool(shutil.which('git')), 'detail': shutil.which('git') or '', 'faire': '' if shutil.which('git') else 'https://git-scm.com'})
         try:
             from claudia.voix import audio
@@ -227,7 +262,10 @@ class Coeur:
             self.log(f'micros : {e!r}')
             M = []
         L.append({'nom': 'Micro', 'ok': bool(M), 'detail': ', '.join(M[:3]), 'faire': '' if M else tr('Branche un micro', 'Plug in a microphone')})
-        return {'L': L, 'micros': M, 'donnees': str(config.DONNEES), 'racines': [str(r) for r in config.racines()]}
+        for x in L:
+            if x.get('etape'):
+                x['annonce'] = installation.annonce(x['etape'])
+        return {'L': L, 'installation': self.installation.x, 'micros': M, 'donnees': str(config.DONNEES), 'racines': [str(r) for r in config.racines()]}
 
     # --- outils de Claude (claudia.cerveau.outils les transmet ici)
     def outil(self, nom, a, origine='conversation'):
@@ -283,29 +321,156 @@ class Coeur:
             raise ValueError('une tâche de fond ne peut pas en lancer une autre')
         return f'tâche {self.taches.lance(consigne, self._projet(projet, origine))} lancée, le résultat sera dit à la fin'
 
-    def o_noter(self, origine, texte):
-        self.note_ajoute(texte)
-        return 'noté'
+    def _seule(self, origine):
+        if origine != 'conversation':
+            raise ValueError('une tâche de fond ne peut pas faire ça')
+
+    def o_taches(self, origine, id=None):
+        if id is None:
+            return '\n'.join(f"{t['id']} | {Path(t['projet']).name} | {t['etat']}{' : ' + t['etape'] if t['etape'] else ''} | {time.strftime('%d/%m %H:%M', time.localtime(t['t']))}, {reflexes.en_mots((t['fin'] or time.time()) - t['t'])} | {t['consigne'][:120]}" for t in self.liste_taches()[:20]) or 'aucune tâche'
+        t = self.taches.detail(int(id))
+        L = [f"tâche {t['id']} sur {Path(t['projet']).name} : {t['etat']}, commencée le {time.strftime('%d/%m à %H:%M', time.localtime(t['t']))}, durée {reflexes.en_mots((t['fin'] or time.time()) - t['t'])}", 'CONSIGNE\n' + t['consigne'][:4000]]
+        L += ['ATTEND UN ACCORD : ' + ' ; '.join(t['attend'])] if t['attend'] else []
+        A = t['actions']
+        L += [f"ACTIONS ({len(A)}{', les 60 dernières' if len(A) > 60 else ''})\n" + '\n'.join(f"{time.strftime('%H:%M:%S', time.localtime(a['t']))} {a['outil'].removeprefix('mcp__claudia__')} {a['resume'][:160]}{' [refusé]' if a['decision'] == 'refus' else ' [échec]' if a['ok'] == 0 else ' [en cours]' if a['ok'] is None and not t['fin'] else ''}" for a in A[-60:])] if A else []
+        L += ['EN TRAIN DE DIRE\n' + t['dit'][-1500:]] if t['dit'] and not t['fin'] else []
+        L += ['COMPTE RENDU\n' + t['resultat'][:8000]] if t['resultat'] else []
+        return '\n\n'.join(L)
+
+    def o_tache_arreter(self, origine, id):
+        self._seule(origine)
+        if not self.taches.arrete(int(id)):
+            raise ValueError(f'la tâche {id} ne tourne pas')
+        return 'arrêtée ; ses fichiers déjà modifiés restent tels quels'
+
+    def o_executions(self, origine):
+        return '\n'.join(f"{e['id']} | {Path(e['projet']).name} | {e['nom']} | {time.strftime('%d/%m %H:%M', time.localtime(e['t']))} | {e['verdict'] or 'tourne'}" for e in self.base.lis('select id,t,projet,nom,verdict from executions order by id desc limit 20')) or 'rien n\'a été lancé'
+
+    def o_commande_projet(self, origine, nom, commande='', projet=''):
+        self._seule(origine)
+        p = self._projet(projet, origine)
+        projets.garde_commande(p, nom.strip()[:40] or 'commande', commande.strip()[:1000])
+        self.bus.dit('projets', _role='page')
+        return f"commande « {nom} » {'gardée' if commande.strip() else 'retirée'} pour {p.name}"
+
+    def o_documentation(self, origine, sujet=''):
+        return manuel.repond(sujet)
+
+    def o_reglages(self, origine):
+        v = config.tout()
+        L = [f"{n} = {json.dumps(v[n], ensure_ascii=False)} | {config.admis(n)} | {config.tr(*config.SENS[n])}" for n in config.CHOIX]
+        return '\n'.join(L) + '\nMODÈLES\n' + '\n'.join(f"{m['valeur']} | {m['nom']} | effort : {', '.join(m['efforts']) or 'aucun'}" for m in modeles.liste())
+
+    def o_regler(self, origine, nom, valeur):
+        self._seule(origine)
+        if nom == 'projet':
+            raise ValueError('utilise projet_changer')
+        x = config.comprend(nom, valeur)
+        if nom in ('modele', 'modele_taches') and not modeles.fiche_de(x):
+            m = modeles.trouve(x)
+            if not m:
+                raise ValueError('modèle inconnu : voir la fin de « reglages »')
+            x = m['valeur']
+        self.regle(**{nom: x})
+        return f"{nom} = {json.dumps(x, ensure_ascii=False)}" + (' ; relance la voix (service) pour l\'appliquer' if nom in ('whisper', 'vocabulaire') else '')
+
+    def o_etat(self, origine):
+        e, d, m = self.etat(), self.diagnostic(), self.mesures()
+        L = [f"Claudia {__version__}, en marche depuis {reflexes.en_mots(time.time() - self.t0)}", f"état : {e['etat']} ; projet actif : {(e['projet'] or {}).get('nom') or 'aucun'} ; mode {e['permission']} ; voit l'écran : {'oui' if e['regard'] else 'non'}",
+             'programmes : ' + ', '.join(f"{n} {'en marche' if n == 'coeur' or self.bus.presents(n) else 'arrêté'}" for n in services.SERVICES), f"en cours : {e['taches']} tâche(s) de fond, {e['executions']} commande(s)"]
+        L += [f"première phrase en {m['mediane']:.1f} s (médiane de {m['n']} réponses)"] if m['mediane'] else []
+        L += ['CONTRÔLE'] + [f"{'prêt' if x['ok'] else 'MANQUE'} | {x['nom']} | {x['detail'] if x['ok'] else 'à faire : ' + x['faire']}" for x in d['L']] + ([f"panne de Claude : {e['panne']}"] if e['panne'] else [])
+        E = config.erreurs()
+        return '\n'.join(L + (['DERNIÈRES ERREURS DU JOURNAL (heure, programme ; peut-être anciennes)'] + E if E else []))
+
+    def o_service(self, origine, nom, action):
+        self._seule(origine)
+        if nom == 'tout':
+            if action != 'relancer':
+                raise ValueError('pour tout arrêter, la personne lance « claudia arreter »')
+            self.relance()
+            return 'relance dès que ta réponse est dite'
+        if nom not in ('voix', 'bulle') or action not in ('demarrer', 'arreter', 'relancer'):
+            raise ValueError('service ou action inconnus')
+        if action != 'demarrer':
+            services.arreter([nom], muet=True)
+        if action != 'arreter':
+            services.demarrer([nom], muet=True)
+        return {'demarrer': 'démarre, prêt dans quelques secondes', 'arreter': 'arrêté', 'relancer': 'relancé, prêt dans quelques secondes'}[action]
+
+    def o_installer(self, origine, etape):
+        self._seule(origine)
+        self.installation.lance(etape)
+        return 'téléchargement lancé ; la fin sera annoncée'
+
+    def o_historique(self, origine, quoi='conversation', chercher='', n=20):
+        n, k = max(1, min(int(n), 60)), projets.plat(chercher).split()
+        if quoi == 'actions':
+            L = [(a['t'], f"{a['origine']} | {a['outil'].removeprefix('mcp__claudia__')} {a['resume'][:200]} | {a['decision']}{', échec' if a['ok'] == 0 else ''}") for a in self.activite(n=300)]
+        else:
+            L = [(e['t'], f"{'personne' if e['qui'] == 'toi' else 'toi'} : {e['texte'][:600]}") for e in self.base.lis('select * from echanges order by id desc limit 3000')]
+        L = [(t, x) for t, x in L if all(m in projets.plat(x) for m in k)][:n]
+        return '\n'.join(time.strftime('%d/%m %H:%M ', time.localtime(t)) + x for t, x in reversed(L)) or 'rien'
+
+    def o_conversation_effacer(self, origine):
+        self._seule(origine)
+        self.oublie_conversation()
+        return 'conversation effacée ; notes, rappels, tâches et mémoire restent'
+
+    def o_noter(self, origine, texte='', id=None, fait=None, enlever=False):
+        if id is None:
+            if not texte.strip():
+                raise ValueError('note vide')
+            self.note_ajoute(texte)
+            return 'noté'
+        k = ({'texte': texte.strip()[:5000]} if texte.strip() else {}) | ({'fait': int(bool(fait))} if fait is not None else {})
+        if not enlever and not k:
+            raise ValueError('rien à changer')
+        if not (self.base.enleve('notes', int(id)) if enlever else self.base.change('notes', int(id), **k)):
+            raise ValueError(f'aucune note {id}')
+        self.bus.dit('notes', L=self.notes())
+        return 'supprimée' if enlever else 'changée'
 
     def o_notes(self, origine):
         return '\n'.join(f"{n['id']} {'[fait] ' if n['fait'] else ''}{n['texte']}" for n in self.notes()[:60]) or 'aucune note'
 
-    def o_rappel(self, origine, texte, dans_minutes=None, a=None):
+    def o_rappel(self, origine, texte='', dans_minutes=None, a=None, id=None, enlever=False):
+        r = next((r for r in self.rappels.liste() if r['id'] == id), None)
+        if id is not None and not r:
+            raise ValueError(f'aucun rappel {id}')
+        if enlever:
+            if not r:
+                raise ValueError('donne id')
+            self.rappels.enleve(id)
+            return 'supprimé'
+        texte = texte.strip() or (r or {}).get('texte', '')
+        if not texte:
+            raise ValueError('donne un texte')
         if a:
             q = time.mktime(time.strptime(a[:16].replace('T', ' '), '%Y-%m-%d %H:%M'))
         elif dans_minutes:
             q = time.time() + 60 * float(dans_minutes)
+        elif r:
+            q = r['quand']
         else:
             raise ValueError('donne dans_minutes ou a')
         if q < time.time() - 60:
             raise ValueError('cette heure est passée')
         self.rappels.ajoute(q, texte)
+        if r:
+            self.rappels.enleve(id)
         return time.strftime('rappel posé le %d/%m à %H:%M', time.localtime(q))
 
     def o_rappels(self, origine):
-        return '\n'.join(time.strftime('%d/%m %H:%M ', time.localtime(r['quand'])) + r['texte'] for r in self.rappels.liste()) or 'aucun rappel'
+        return '\n'.join(f"{r['id']} " + time.strftime('%d/%m %H:%M ', time.localtime(r['quand'])) + r['texte'] for r in self.rappels.liste()) or 'aucun rappel'
 
-    def o_retenir(self, origine, fait):
+    def o_retenir(self, origine, fait='', oublier=''):
+        if oublier:
+            r = 'oublié : ' + consignes.oublie(oublier)
+            self.bus.dit('memoire')
+            return r
+        if not fait.strip():
+            raise ValueError('donne fait ou oublier')
         if re.search(r'(?:sk-|ghp_|github_pat_|xox[bp]-|AKIA)[\w-]{8,}|BEGIN [A-Z ]*PRIVATE KEY', fait):
             raise ValueError('cela ressemble à un secret : rien n\'est gardé')
         consignes.retiens(fait)
@@ -443,12 +608,6 @@ class Coeur:
         self.extensions_changees()
         return r + '. Disponible dès la prochaine question.'
 
-    def o_montrer(self, origine, vue):
-        self.ouvre_dashboard(vue)
+    def o_montrer(self, origine, vue, precision=''):
+        self.ouvre_dashboard(vue + (f'/{precision}' if re.fullmatch(r'[a-z0-9]{1,20}', str(precision)) else ''))
         return 'affiché'
-
-
-def modele_whisper():
-    "Le modele de transcription est-il deja sur ce PC ?"
-    base = Path(os.environ.get('HF_HUB_CACHE') or Path(os.environ.get('HF_HOME') or Path.home() / '.cache' / 'huggingface') / 'hub')
-    return any((base / f"models--Systran--faster-whisper-{config.lis('whisper')}").glob('snapshots/*/model.bin'))

@@ -6,7 +6,7 @@ import subprocess
 import sys
 import time
 
-from claudia import __version__, client, config, services, systeme
+from claudia import __version__, client, config, installation, services, systeme
 from claudia.config import tr
 
 ANGLAIS = {'start': 'demarrer', 'stop': 'arreter', 'status': 'etat', 'open': 'ouvrir', 'ask': 'demander', 'say': 'dire', 'talk': 'parler', 'install': 'installer', 'doctor': 'diagnostic', 'shortcut': 'raccourci', 'restart': 'relancer'}
@@ -22,6 +22,16 @@ def navigateur():
                 return p
 
 
+def fenetre(url):
+    "Sous Linux, la fenetre WebKit du bureau. Renvoie False si elle n'est pas possible ici."
+    c = ['/usr/bin/python3', '-Es', str(config.RACINE / 'claudia' / 'affichage' / 'fenetre.py')]
+    muet = {'stdin': subprocess.DEVNULL, 'stdout': subprocess.DEVNULL, 'stderr': subprocess.DEVNULL}
+    if systeme.WINDOWS or not os.path.exists(c[0]) or subprocess.run([*c, '--essai'], **muet).returncode:
+        return False
+    subprocess.Popen(c, env={**os.environ, 'CLAUDIA_URL': url}, start_new_session=True, **muet)
+    return True
+
+
 def ouvrir(vue=''):
     if client.demande('/api/etat', delai=5) is None and services.demarrer(muet=True):
         dit(tr(f'Claudia ne démarre pas, voir {services.journal("coeur")}', f'Claudia does not start, see {services.journal("coeur")}'), 1)
@@ -30,7 +40,7 @@ def ouvrir(vue=''):
     p = navigateur()
     if p:
         subprocess.Popen([p, f'--app={url}', '--window-size=1320,860'], **({} if systeme.WINDOWS else {'start_new_session': True}), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    else:
+    elif not fenetre(url):
         import webbrowser
         webbrowser.open(url)
 
@@ -50,27 +60,16 @@ def coeur(chemin, d):
     return r
 
 
-ETAPES = {
-    'dependances': (('Bibliothèques Python, depuis pypi.org (environ 450 Mo une fois installées)', 'Python libraries, from pypi.org (about 450 MB once installed)'),
-                    lambda: [systeme.python(), '-m', 'pip', 'install', '-r', str(config.RACINE / 'requirements.txt')]),
-    'voix': (('Voix Piper, depuis huggingface.co (environ 63 Mo)', 'Piper voice, from huggingface.co (about 63 MB)'),
-             lambda: [systeme.python(), '-m', 'piper_tts.download_voices', config.VOIX[config.langue()], '--download-dir', config.chemin('modeles')]),
-    'whisper': (('Modèle de transcription Whisper small, depuis huggingface.co (environ 465 Mo)', 'Whisper small transcription model, from huggingface.co (about 465 MB)'),
-                lambda: [systeme.python(), '-c', f"from faster_whisper import download_model; download_model({config.lis('whisper')!r})"]),
-}
-
-
 def installer(etape=None):
     "Chaque telechargement est annonce et demande un oui. Une etape nommee est un accord."
-    os.makedirs(config.chemin('modeles'), exist_ok=True)
-    for n, (texte, c) in ETAPES.items():
+    for n in installation.ETAPES:
         if etape and n != etape:
             continue
-        print(tr(*texte))
+        print(installation.annonce(n))
         if not etape and input(tr('Télécharger ? (oui/non) ', 'Download? (yes/no) ')).strip().lower() not in ('oui', 'o', 'yes', 'y'):
             print(tr('Étape passée.', 'Step skipped.'))
             continue
-        if subprocess.run(c(), cwd=config.RACINE).returncode:
+        if subprocess.run(installation.commande(n), cwd=config.RACINE).returncode:
             dit(tr('Échec de cette étape.', 'This step failed.'), 1)
     print(tr('Terminé. « claudia diagnostic » dit ce qui manque.', 'Done. "claudia doctor" lists what is missing.'))
 
@@ -101,6 +100,9 @@ def raccourci():
 
 
 def main(a=None):
+    for f in (sys.stdout, sys.stderr):  # « ✓ » dans un vieux terminal Windows ne doit pas tout arreter
+        if f is not None:
+            f.reconfigure(errors='replace')
     p = argparse.ArgumentParser(prog='claudia', description=tr('Assistante vocale, orientée code.', 'Voice assistant for people who code.'), formatter_class=argparse.RawDescriptionHelpFormatter, epilog=tr(
         '''actions :
   demarrer [service]   lance coeur, voix et bulle      ouvrir [page]   ouvre le dashboard
@@ -149,8 +151,8 @@ def main(a=None):
     elif n == 'parler':
         coeur('/api/parler', {'bascule': True})
     elif n == 'installer':
-        if r and r[0] not in ETAPES:
-            p.error(' '.join(ETAPES))
+        if r and r[0] not in installation.ETAPES:
+            p.error(' '.join(installation.ETAPES))
         installer(*r[:1])
     elif n == 'diagnostic':
         diagnostic()

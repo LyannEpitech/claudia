@@ -1,0 +1,40 @@
+name: Bug
+description: Quelque chose ne marche pas / Something is broken
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "Retire tout ce qui est personnel avant d'envoyer : chemins, noms de projets, contenu de fichiers. *English is fine.*"
+  - type: textarea
+    id: fait
+    attributes:
+      label: Ce que tu as fait, et ce qui s'est passé
+      description: Les étapes, ce que tu attendais, ce que tu as eu.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: "`claudia --version`, ou en bas de la page Réglages"
+    validations:
+      required: true
+  - type: dropdown
+    id: systeme
+    attributes:
+      label: Système
+      options: [Windows 11, Windows 10, Ubuntu / Debian, Autre Linux]
+    validations:
+      required: true
+  - type: dropdown
+    id: installation
+    attributes:
+      label: Installation
+      options: [Installateur Windows, Paquet .deb, Archive .tar.gz, Depuis les sources]
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostic
+    attributes:
+      label: Résultat de « claudia diagnostic »
+      render: text
