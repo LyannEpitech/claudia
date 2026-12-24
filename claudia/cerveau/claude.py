@@ -117,7 +117,7 @@ class Session:
 
     def __init__(self, dossier, cmd, demande_droit, journal=lambda m: None, annule=lambda i: None):
         self.dossier, self.journal, self.demande_droit, self.annule = str(dossier), journal, demande_droit, annule
-        self.file, self.tours, self.infos, self.questions, self.ecrit, self.attendus = queue.Queue(), 0, {}, {}, threading.Lock(), {}
+        self.file, self.tours, self.infos, self.questions, self.ecrit, self.attendus, self.pose = queue.Queue(), 0, {}, {}, threading.Lock(), {}, threading.RLock()
         self.erreurs = open(config.chemin('claude-erreurs.log'), 'a', encoding='utf8')
         self.p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self.erreurs, cwd=self.dossier, env=environnement(), creationflags=SANS_FENETRE)
         threading.Thread(target=self._lit, daemon=True).start()
@@ -152,9 +152,10 @@ class Session:
         return r.get('response') or {}
 
     def interrompt(self):
-        for i in list(self.questions.values()):
-            self.annule(i)
-        self.questions.clear()
+        with self.pose:
+            for i in list(self.questions.values()):
+                self.annule(i)
+            self.questions.clear()
         self._envoie({'type': 'control_request', 'request_id': f'stop-{time.time_ns()}', 'request': {'subtype': 'interrupt'}})
 
     def ferme(self):
@@ -185,9 +186,10 @@ class Session:
                 self._envoie({'type': 'control_response', 'response': {'subtype': 'success', 'request_id': rid, 'response': x}})
             except (OSError, ValueError):
                 pass  # session deja fermee
-        i = self.demande_droit(r.get('tool_name', ''), entree, repond)
-        if i is not None:
-            self.questions[rid] = i
+        with self.pose:  # une interruption au meme instant doit trouver la question
+            i = self.demande_droit(r.get('tool_name', ''), entree, repond)
+            if i is not None:
+                self.questions[rid] = i
 
     def _lit(self):
         for ligne in self.p.stdout:

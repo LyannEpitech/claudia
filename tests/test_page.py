@@ -81,7 +81,7 @@ class Pages(AvecServeur):
         self.assertEqual(self.js(f'{choix}.options.length'), len(LISTE) + 1)  # et « sonnet », choisi mais absent de cette liste
         for v, n in (('claude-opus-4-6', 'low,medium,high,max'), ('opus', 'low,medium,high,xhigh,max')):
             self.js(f'(s => {{ s.value = {v!r}; s.dispatchEvent(new Event("change")) }})({choix})')
-            attends(lambda: config.lis('modele') == v and self.js(niveaux) == n)
+            attends(lambda: config.lis('modele') == v and self.js(niveaux) == n, etat=lambda: (v, config.lis('modele'), self.js('[...document.querySelectorAll("select")].map(s => s.value + ":" + s.options.length).join()'), self.js('document.querySelector("#alertes").innerText'), self.n.erreurs(self.o)))
         self.js(f'(s => {{ s.value = "claude-haiku-4-5-20251001"; s.dispatchEvent(new Event("change")) }})({choix})')
         self.montre('Aucun pour ce modèle')
         self.propre()

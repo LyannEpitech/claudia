@@ -13,14 +13,14 @@ from claudia.coeur import Coeur
 FAUX = str(Path(__file__).with_name('faux_claude.py'))
 
 
-def attends(f, delai=15):
+def attends(f, delai=15, etat=lambda: ''):
     fin = time.time() + delai
     while time.time() < fin:
         r = f()
         if r:
             return r
         time.sleep(.01)
-    raise AssertionError('rien au bout du delai')
+    raise AssertionError(f'rien au bout du delai {etat()}')
 
 
 class AvecCoeur(unittest.TestCase):

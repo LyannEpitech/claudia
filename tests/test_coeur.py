@@ -1,5 +1,6 @@
 import tests  # noqa: F401
 import time
+import threading
 import unittest
 
 from claudia import config
@@ -42,6 +43,22 @@ class Conversation(AvecCoeur):
         config.change(permission='lecture')
         self.c.entend('modifie le fichier')
         attends(lambda: any('Refusé' in d for d in self.dits))
+        self.assertFalse(self.c.droits.en_attente())
+
+    def test_interruption_pile_au_meme_instant(self):
+        "La permission est deja montree, mais la session ne l'a pas encore notee."
+        s = attends(lambda: self.c.ligne.s)
+        vrai, entre = s.demande_droit, threading.Event()
+
+        def lent(*a):
+            i = vrai(*a)
+            entre.set()
+            time.sleep(.3)
+            return i
+        s.demande_droit = lent
+        self.c.entend('supprime le dossier vieux')
+        self.assertTrue(entre.wait(5))
+        self.c.ligne.tais_toi()
         self.assertFalse(self.c.droits.en_attente())
 
     def test_interruption(self):
