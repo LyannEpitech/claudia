@@ -2,6 +2,7 @@
 
 Seulement des phrases courtes et sans ambiguite ; tout le reste part a Claude."""
 import re
+import threading
 import time
 
 from claudia import config, projets
@@ -73,6 +74,17 @@ def reflexe(t, c):
         return c.dernier_dit or tr("Je n'ai encore rien dit.", 'I have not said anything yet.')
     if re.fullmatch(r"(?:quelle heure (?:est il|il est)|il est quelle heure|l heure|what time is it|what s the time)", p):
         return tr(time.strftime('Il est %-H heures %M.' if time.localtime().tm_min else 'Il est %-H heures.') if not _WIN else f'Il est {time.localtime().tm_hour} heures {time.localtime().tm_min:02d}.', time.strftime('It is %H:%M.'))
+
+    # --- ecran
+    if re.fullmatch(r"(?:efface|enleve|retire|supprime|cache|clear|remove|hide|erase)(?: (?:tout|all))?(?: (?:les|tes|ces|le|la|ton|ta|the|your))? (?:dessins?|fleches?|cercles?|cadres?|annotations?|traits?|drawings?|arrows?|circles?|boxes)(?: (?:de|a|on|from)(?: l| the)? (?:ecran|screen))?", p):
+        c.regard.efface()
+        return ''
+    m = re.fullmatch(r"(?P<n>ne |arrete de |stop )?(?:garde un oeil sur|surveille|regarde|regarder|surveiller|watch|watching|keep an eye on) (?P<s>plus )?(?:l |mon |the |my )?(?:ecran|screen)(?P<p> en permanence| tout le temps| all the time)?", p)
+    if m and (m['n'] or m['p'] or re.match('garde|surveille|keep', p)):
+        config.change(regard=not m['n'])
+        c.reglages_changes()
+        threading.Thread(target=c.regle_regard, daemon=True).start()
+        return tr('Je ne regarde plus ton écran.', 'I stopped watching your screen.') if m['n'] else tr("Je garde ton écran sous les yeux. Rien n'est enregistré sur le disque.", 'I am keeping an eye on your screen. Nothing is saved to disk.')
 
     # --- minuteurs et rappels
     m = re.fullmatch(rf"(?:(?:mets|lance|demarre|set|start)(?: moi)? )?(?:un |le |a )?(?:minuteur|timer|chrono)(?: (?:de|pour|dans|for|of))? (?P<d>{DUREE})", p)

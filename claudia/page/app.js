@@ -20,6 +20,7 @@ function cadre () {
   const L = [...M.projets]
   if (p && !L.some(x => x.chemin === p.chemin)) L.unshift(p)
   $('#cadran').replaceChildren(
+    ...(M.etat.regard ? [h('button.b.voit', { title: t("Claudia voit ton écran. Clique pour arrêter.", 'Claudia sees your screen. Click to stop.'), onclick: fait(() => api('/api/regard/fermer', {})) }, t("Voit l'écran", 'Sees the screen'))] : []),
     h('select', { 'aria-label': t('Projet actif', 'Active project'), onchange: fait(e => api('/api/projet', { chemin: e.target.value })) }, h('option', { value: '' }, t('Sans projet', 'No project')), L.map(x => h('option', { value: x.chemin, selected: x.chemin === p?.chemin }, x.nom))),
     h('select', { 'aria-label': t('Permissions', 'Permissions'), title: t('Ce que Claudia peut faire sans demander', 'What Claudia may do without asking'), onchange: fait(e => regle('permission', e.target.value)) }, Object.entries(MODES()).map(([k, x]) => h('option', { value: k, selected: k === M.reglages.permission }, x))))
   document.title = (M.permissions.length ? '● ' : '') + `${NOMS()[vue] ?? ''} · Claudia`
@@ -288,8 +289,10 @@ function reglages () {
       coche('eveil', t('Réagir au mot « Claudia »', 'React to the word "Claudia"'), t('Le micro reste ouvert. Le son est analysé sur ce PC, jamais envoyé ni enregistré.', 'The microphone stays open. Sound is processed on this PC, never sent or saved.')),
       coche('voix', t('Répondre à voix haute', 'Answer out loud'), ''), ligne(t('Vitesse de la voix', 'Voice speed'), '', h('input', { type: 'range', min: 0.6, max: 1.8, step: 0.1, value: R.vitesse, onchange: g('vitesse') })), ligne(t('Micro', 'Microphone'), '', micros),
       ligne(t('Touche « parler »', '"Talk" key'), t('Code de la touche à maintenir. 0 : celle à gauche du 1. Sous Wayland, lie plutôt un raccourci du bureau à « claudia parler ».', 'Key code to hold. 0: the key left of 1. On Wayland, bind a desktop shortcut to "claudia talk" instead.'), h('input', { type: 'number', min: 0, max: 1023, value: R.touche, onchange: g('touche') })),
-      texte('vocabulaire', t('Mots à reconnaître', 'Words to recognise'), t('Noms propres, bibliothèques, sigles. Au prochain démarrage de la voix.', 'Names, libraries, acronyms. Applied when voice restarts.'), 'Kubernetes, Zustand, Élodie'), coche('bulle', t("Bulle à l'écran", 'On-screen bubble'), t('Montre ce que dit Claudia par-dessus les autres fenêtres.', 'Shows what Claudia says above other windows.'))),
+      texte('vocabulaire', t('Mots à reconnaître', 'Words to recognise'), t('Noms propres, bibliothèques, sigles. Au prochain démarrage de la voix.', 'Names, libraries, acronyms. Applied when voice restarts.'), 'Kubernetes, Zustand, Élodie'), coche('bulle', t("Bulle à l'écran", 'On-screen bubble'), t("Montre ce que dit Claudia par-dessus les autres fenêtres, et ses dessins sur l'écran.", 'Shows what Claudia says above other windows, and her drawings on the screen.'))),
     h('section.carte', null, h('h2', null, 'Claude'), ligne(t('Modèle de conversation', 'Conversation model'), t('Liste donnée par ton Claude Code.', 'List provided by your Claude Code.'), paires[0].modele), ligne(t("Niveau d'effort", 'Effort level'), t("Court : les réponses arrivent vite. Plus haut : Claude réfléchit plus longtemps et consomme davantage ton abonnement.", 'Low: answers come fast. Higher: Claude thinks longer and uses more of your plan.'), paires[0].effort), ligne(t('Modèle des tâches de fond', 'Background task model'), '', paires[1].modele), ligne(t("Effort des tâches de fond", 'Background task effort'), '', paires[1].effort), ligne(t('Tes serveurs MCP', 'Your MCP servers'), t('Coche ceux que Claudia peut utiliser.', 'Tick those Claudia may use.'), mcp, true)),
+    h('section.carte', null, h('h2', null, t('Écran', 'Screen')), h('p.petit.doux', null, t("Quand tu parles de ce qui est affiché, Claudia envoie une image de l'écran à Claude, puis peut entourer ou pointer la réponse. L'image part chez Anthropic avec tout ce qui est visible, et n'est jamais écrite sur le disque.", 'When you talk about what is displayed, Claudia sends a picture of the screen to Claude, then can circle or point at the answer. The picture goes to Anthropic with everything visible, and is never written to disk.')),
+      coche('regard', t("Garder l'écran sous les yeux", 'Keep an eye on the screen'), t("Réponse plus rapide, et les 30 dernières secondes restent en mémoire sur ce PC (« qu'est-ce qui vient de se passer ? »). Sinon, Claudia ne regarde que si tu en parles, et arrête après trois minutes.", 'Faster answers, and the last 30 seconds stay in memory on this PC ("what just happened?"). Otherwise Claudia only looks when you mention the screen, and stops after three minutes.'))),
     h('section.carte', null, h('h2', null, t('Projets', 'Projects')), ligne(t('Dossiers où chercher', 'Folders to search'), t('Un par ligne.', 'One per line.'), racines, true), texte('editeur', t('Éditeur de code', 'Code editor'), t('Vide : le premier trouvé sur ce PC.', 'Empty: the first one found on this PC.'), 'code')),
     h('section.carte', null, h('h2', null, t('Mémoire', 'Memory')), ligne(t('Ce que Claudia retient de toi', 'What Claudia remembers about you'), t('Relu à chaque conversation. Tu peux tout modifier.', 'Read at every conversation. You can edit all of it.'), memoire, true), h('div.ligne', null, h('button.b', { onclick: fait(async () => { await api('/api/memoire', { texte: memoire.value }); alerte(t('Mémoire gardée.', 'Memory saved.')) }) }, t('Garder', 'Save')),
       h('button.b.mal.droite', { onclick: fait(async () => { if (confirm(t('Effacer toute la conversation ? Impossible à annuler.', 'Erase the whole conversation? This cannot be undone.'))) { await api('/api/oublier', {}); M.echanges = []; alerte(t('Conversation effacée.', 'Conversation erased.')) } }) }, t('Effacer la conversation', 'Erase the conversation')))),
@@ -300,10 +303,10 @@ function reglages () {
 // --- evenements du coeur
 const RECUS = {
   etat (d) {
-    const p = M.etat.projet?.chemin, v = M.etat.voix, o = M.etat.occupe
+    const p = M.etat.projet?.chemin, v = M.etat.voix, o = M.etat.occupe, r = M.etat.regard
     M.etat = d
     if (o && !d.occupe) { M.vif = ''; M.outils = []; suivi.vif?.() }
-    if (p !== d.projet?.chemin) { cadre(); suivi.projet?.() }
+    if (p !== d.projet?.chemin) { cadre(); suivi.projet?.() } else if (r !== d.regard) cadre()
     if (v !== d.voix && vue === 'reglages') dessine()
     suivi.etat?.()
   },
@@ -321,7 +324,8 @@ const RECUS = {
   fiche (d) { M.fiche = d; suivi.cote?.() },
   sonne (d) { alerte(d.texte) },
   montre (d) { window.focus(); if (d.vue) location.hash = d.vue },
-  reglages (d) { const l = M.reglages.langue; M.reglages = d; if (l !== d.langue) charge(); else { cadre(); suivi.reglages?.() } }
+  alerte (d) { alerte(d.texte) },
+  reglages (d) { const l = M.reglages.langue, r = M.reglages.regard; M.reglages = d; if (l !== d.langue) charge(); else if (r !== d.regard && vue === 'reglages') dessine(); else { cadre(); suivi.reglages?.() } }
 }
 async function charge () {
   const d = await api('/api/tout')

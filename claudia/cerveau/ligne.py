@@ -193,7 +193,10 @@ class Ligne:
             if self.s.file.get_nowait()[0] == 'mort':
                 raise RuntimeError('la session Claude s\'est arretee')
         s, act = self.s, Activite(self.c.base, self.c.bus, 'conversation', str(projets.actif() or ''))
-        s.demande(self._message(genre, question), images)
+        vu = ''
+        if not images:
+            images, vu = self.c.regarde(question)
+        s.demande(self._message(genre, question) + vu, images)
         outils, long = 0, config.lis('effort') in ('high', 'xhigh', 'max')
 
         def parle(phrases):

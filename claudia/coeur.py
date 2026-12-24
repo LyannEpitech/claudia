@@ -16,6 +16,7 @@ from claudia.cerveau.ligne import Ligne
 from claudia.config import tr
 from claudia.executions import Executions
 from claudia.rappels import Rappels
+from claudia.regard import PARLE_ECRAN, Regard
 from claudia.taches import Taches
 
 VOIX_ETATS = ('demarre', 'coupe', 'ecoute', 'enregistre', 'transcrit', 'parle')
@@ -32,14 +33,25 @@ class Coeur:
         self.taches = Taches(self, fabrique_tache)
         self.rappels = Rappels(self.base, self.bus, self.sonne)
         self.ligne = Ligne(self, fabrique)
+        self.regard = Regard(self)
 
     def demarre(self):
         self.rappels.demarre()
         self.ligne.demarre()
+        threading.Thread(target=self.regle_regard, daemon=True).start()
         threading.Thread(target=self.verifie_compte, daemon=True).start()
         threading.Thread(target=projets.liste, daemon=True).start()
 
+    def regle_regard(self):
+        try:
+            self.regard.reglage()
+        except OSError as e:  # refuse, ou impossible ici : le reglage ne reste pas actif pour rien
+            config.change(regard=False)
+            self.reglages_changes()
+            self.bus.dit('alerte', _role='page', texte=str(e))
+
     def ferme(self):
+        self.regard.ferme()
         self.rappels.ferme()
         self.ligne.ferme()
         self.taches.ferme()
@@ -173,7 +185,7 @@ class Coeur:
             m = v
         a = projets.actif()
         return {'etat': m, 'occupe': self.ligne.occupe, 'voix': bool(self.bus.presents('voix')), 'projet': {'nom': a.name, 'chemin': str(a)} if a else None, 'panne': self.ligne.raison, 'connecte': self.connecte,
-                'taches': len(self.taches.L), 'executions': len(self.executions.en_cours()), 'permission': config.lis('permission')}
+                'taches': len(self.taches.L), 'executions': len(self.executions.en_cours()), 'permission': config.lis('permission'), 'regard': self.regard.ouvert()}
 
     def dit_etat(self, detail=''):
         self.bus.dit('etat', **self.etat(), **({'detail': detail} if detail else {}))
@@ -330,15 +342,33 @@ class Coeur:
         systeme.copie(copier)
         return 'copié'
 
-    def o_voir_ecran(self, origine):
-        import base64
-        f = config.chemin('ecran.png')
+    def o_voir_ecran(self, origine, vue=None, zone=None, depuis=None):
+        if depuis:
+            L = self.regard.passe(float(depuis))
+            if not L:
+                return "Aucun changement gardé en mémoire. Le réglage « Garder l'écran sous les yeux » doit être actif depuis assez longtemps."
+            return [y for x in L for y in ({'type': 'text', 'text': f"il y a {x['il_y_a']} s :"}, {'type': 'image', 'data': x['b64'], 'mimeType': 'image/jpeg'})]
+        t, b, x = self.regard.voit(config.lis('modele' if origine == 'conversation' else 'modele_taches'), vue, zone)
+        return [{'type': 'image', 'data': b, 'mimeType': t}, {'type': 'text', 'text': x}]
+
+    def o_annoter(self, origine, formes, vue=None, secondes=15, garder=False):
+        return f"{self.regard.dessine(formes, vue, secondes, garder)} dessin(s) à l'écran"
+
+    def o_effacer_dessins(self, origine):
+        self.regard.efface()
+        return 'effacé'
+
+    def regarde(self, question):
+        """L'ecran part avec la question quand elle en parle : Claude repond sans devoir le demander. (images, phrase), ou rien.
+        Jamais si le bureau devait ouvrir une fenetre d'accord : c'est alors Claude qui demande a voir."""
+        if not PARLE_ECRAN.search(projets.plat(question)) or not self.regard.sans_question():
+            return (), ''
         try:
-            systeme.capture(f)
-            b = Path(f).read_bytes()
-        finally:
-            Path(f).unlink(missing_ok=True)  # une image de l'ecran ne reste jamais sur le disque
-        return [{'type': 'image', 'data': base64.b64encode(b).decode(), 'mimeType': 'image/png'}]
+            t, b, x = self.regard.voit(config.lis('modele'))
+            return ((t, b),), "\nÉCRAN (l'image jointe, prise à l'instant)\n" + x
+        except (OSError, ValueError) as e:
+            self.log(f'regard : {e}')
+            return (), ''
 
     def o_montrer(self, origine, vue):
         self.ouvre_dashboard(vue)

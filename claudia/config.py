@@ -31,6 +31,7 @@ CHOIX = {
     'voix': (True, bool),                                   # reponses dites a voix haute
     'vitesse': (1.1, (0.6, 1.8)),
     'bulle': (True, bool),
+    'regard': (False, bool),                                # garde l'ecran sous les yeux, et les 30 dernieres secondes en memoire
     'whisper': ('small', ('tiny', 'base', 'small', 'medium')),
     'vocabulaire': ('', str),
     'racines': ([], list),                                  # dossiers ou chercher les projets

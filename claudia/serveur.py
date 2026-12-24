@@ -51,7 +51,15 @@ def _reglages(c, d):
         raise ValueError('projet')
     config.change(**d)
     c.reglages_changes()
+    if 'regard' in d:
+        threading.Thread(target=c.regle_regard, daemon=True).start()
     return config.tout()
+
+
+def _ferme_regard(c):
+    config.change(regard=False)
+    c.reglages_changes()
+    c.regard.ferme()
 
 
 def _projet(c, d):
@@ -130,6 +138,7 @@ POSTS = {
     '/api/voix': lambda c, d: c.voix_dit(d['etat'], str(d.get('detail', ''))[:200]),
     '/api/parler': _parler,
     '/api/dire': lambda c, d: c.annonce(str(d['texte'])[:2000]),
+    '/api/regard/fermer': lambda c, d: _ferme_regard(c),
     '/api/stop': lambda c, d: {'coupe': c.arrete_tout()},
     '/api/permission': lambda c, d: {'fait': c.droits.reponds(int(d['id']), d['accord'] is True)},
     '/api/reglages': _reglages,

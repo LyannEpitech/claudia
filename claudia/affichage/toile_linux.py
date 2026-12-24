@@ -11,7 +11,7 @@ for f, r, a in (
         (c.cairo_image_surface_create, H, [I, I, I]), (c.cairo_create, H, [H]), (c.cairo_destroy, None, [H]), (c.cairo_surface_destroy, None, [H]), (c.cairo_surface_flush, None, [H]),
         (c.cairo_surface_write_to_png, I, [H, ctypes.c_char_p]), (c.cairo_set_operator, None, [H, I]), (c.cairo_paint, None, [H]), (c.cairo_paint_with_alpha, None, [H, D]),
         (c.cairo_set_source_rgba, None, [H, D, D, D, D]), (c.cairo_set_source_surface, None, [H, H, D, D]), (c.cairo_new_path, None, [H]), (c.cairo_new_sub_path, None, [H]),
-        (c.cairo_close_path, None, [H]), (c.cairo_arc, None, [H, D, D, D, D, D]), (c.cairo_move_to, None, [H, D, D]), (c.cairo_line_to, None, [H, D, D]), (c.cairo_fill_preserve, None, [H]),
+        (c.cairo_close_path, None, [H]), (c.cairo_arc, None, [H, D, D, D, D, D]), (c.cairo_move_to, None, [H, D, D]), (c.cairo_line_to, None, [H, D, D]), (c.cairo_curve_to, None, [H, D, D, D, D, D, D]), (c.cairo_fill_preserve, None, [H]),
         (c.cairo_stroke, None, [H]), (c.cairo_set_line_width, None, [H, D]), (c.cairo_set_line_cap, None, [H, I]), (c.cairo_xlib_surface_create, H, [H, L, H, I, I]),
         (pg.pango_font_description_from_string, H, [ctypes.c_char_p]), (pg.pango_font_description_set_absolute_size, None, [H, D]), (pg.pango_layout_set_font_description, None, [H, H]),
         (pg.pango_layout_set_text, None, [H, ctypes.c_char_p, I]), (pg.pango_layout_set_width, None, [H, I]), (pg.pango_layout_set_wrap, None, [H, I]), (pg.pango_layout_set_alignment, None, [H, I]),
@@ -79,6 +79,15 @@ class Toile:
         if not self.sec:
             c.cairo_new_sub_path(self.g)
             c.cairo_arc(self.g, x, y, r, 0, 2 * pi)
+            self._peint(fond, bord, ep)
+
+    def ellipse(self, x, y, rx, ry, fond=None, bord=None, ep=1):
+        if not self.sec:
+            a, b = .5523 * rx, .5523 * ry
+            c.cairo_move_to(self.g, x + rx, y)
+            for q in ((rx, b, a, ry, 0, ry), (-a, ry, -rx, b, -rx, 0), (-rx, -b, -a, -ry, 0, -ry), (a, -ry, rx, -b, rx, 0)):
+                c.cairo_curve_to(self.g, *(v + (y if i % 2 else x) for i, v in enumerate(q)))
+            c.cairo_close_path(self.g)
             self._peint(fond, bord, ep)
 
     def arc(self, x, y, r, debut, angle, bord, ep):

@@ -37,6 +37,7 @@ class AvecCoeur(unittest.TestCase):
         config.change(**{k: v for k, (v, _) in config.CHOIX.items()} | {'racines': [str(self.p.parent)], 'projet': str(self.p)})
         projets.liste(True)
         self.c = c = Coeur(':memory:', lambda d: self.session(d, 'conversation'), self.session)
+        c.regard.sans_question = lambda: False  # aucun test ne regarde le vrai ecran
         c.notifie = c.ouvre_dashboard = lambda *a: None
         self.dits, vrai = [], c.dire
         c.dire = lambda x, **k: (self.dits.append(x), vrai(x, **k))[0]

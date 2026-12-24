@@ -63,10 +63,17 @@ La liste vient de Claude Code : un nouveau modèle apparaît quand Claude Code e
 
 À la voix : « passe sur Opus », « utilise Opus 4.8 », « utilise Fable pour les tâches de fond », « mets l'effort au maximum », « quel modèle utilises-tu ? ».
 
+## L'écran
+
+« Claudia, où est-ce que je change la police ? » : elle regarde, répond, et entoure le bouton. Cercles, cadres, flèches, surlignage et étiquettes se posent par-dessus les fenêtres sans gêner les clics. Ils s'effacent seuls au bout de quinze secondes, dès que la page dessous change, ou avec « efface les dessins ».
+
+L'image part avec ta phrase quand elle parle de l'écran, sans aller-retour. Sous Wayland, le bureau demande ton accord la première fois et montre son voyant. Claudia arrête de regarder après trois minutes, sauf avec le réglage « Garder l'écran sous les yeux » (ou « surveille mon écran ») : 10 images par seconde au plus, et les 30 dernières secondes en mémoire pour « qu'est-ce qui vient de se passer ? ». Claude ne reçoit une image que si tu poses une question.
+
 ## Vie privée
 
 - Le son ne quitte pas le PC et n'est jamais enregistré.
 - Le texte de tes demandes, et les fichiers que Claude lit, vont à Anthropic avec ton compte. Aucun autre service, aucune statistique.
+- Une image de l'écran part à Anthropic avec tout ce qui est visible, quand ta question porte dessus. Elle n'est pas écrite sur le disque.
 - Le dashboard n'écoute que sur `127.0.0.1` et demande une clé locale.
 - Tout est dans `~/.local/share/claudia` (Windows : `%LOCALAPPDATA%\Claudia`) : conversation, notes, réglages, mémoire. L'activité de plus de 90 jours s'efface.
 
@@ -95,7 +102,8 @@ bulle à l'écran ────────────────┘           
 | `claudia/reflexes.py` | ordres immédiats |
 | `claudia/cerveau/` | session Claude, permissions, consignes, outils |
 | `claudia/projets.py`, `executions.py`, `taches.py` | projets, commandes, travail de fond |
-| `claudia/voix/`, `affichage/` | micro, transcription, voix ; bulle |
+| `claudia/voix/`, `affichage/` | micro, transcription, voix ; bulle, dessins, capture de l'écran |
+| `claudia/regard.py` | ce que Claudia voit, et où elle dessine |
 | `claudia/page/` | dashboard, sans étape de construction |
 | `site/` | page de présentation, statique |
 
@@ -111,7 +119,8 @@ Les tests remplacent Claude par un programme qui parle le même protocole : ils 
 
 ## Limites connues
 
-- Sous GNOME Wayland sans outil de capture, « regarde mon écran » ne marche pas. Glisse une image dans le dashboard à la place.
+- Voir l'écran sous Linux demande `python3-gi` et `gstreamer1.0-pipewire`, présents d'origine avec Ubuntu. Un seul écran à la fois, celui choisi au partage. Sans gestionnaire de composition (vieux X11), les dessins auraient un fond noir.
+- Sous Windows : l'écran principal seulement, et sans mémoire des 30 dernières secondes.
 - Whisper se trompe parfois sur les mots anglais. Ajoute les tiens dans Réglages, Mots à reconnaître.
 - Windows est couvert par les tests automatiques, pas encore par un essai à la voix.
 

@@ -101,6 +101,7 @@ class Toile:
         self.w, self.h, self.sec = int(large), int(haut), False
         b, bits = BMI(ctypes.sizeof(BMI), self.w, -self.h, 1, 32, 0), H()
         self.bmp = g.CreateDIBSection(None, ctypes.byref(b), 0, ctypes.byref(bits), None, 0)
+        self.bits = bits
         self.image = neuf(p.GdipCreateBitmapFromScan0, self.w, self.h, 4 * self.w, 0xE200B, bits)
         self.g = neuf(p.GdipGetImageGraphicsContext, self.image)
         p.GdipSetSmoothingMode(self.g, 4)
@@ -135,6 +136,10 @@ class Toile:
 
     def cercle(self, x, y, r, fond=None, bord=None, ep=1):
         q = (x - r, y - r, 2 * r, 2 * r)
+        self._peint(fond, bord, ep, lambda b: p.GdipFillEllipse(self.g, b, *q), lambda s: p.GdipDrawEllipse(self.g, s, *q))
+
+    def ellipse(self, x, y, rx, ry, fond=None, bord=None, ep=1):
+        q = (x - rx, y - ry, 2 * rx, 2 * ry)
         self._peint(fond, bord, ep, lambda b: p.GdipFillEllipse(self.g, b, *q), lambda s: p.GdipDrawEllipse(self.g, s, *q))
 
     def arc(self, x, y, r, debut, angle, bord, ep):

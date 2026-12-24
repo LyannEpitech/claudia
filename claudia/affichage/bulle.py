@@ -8,7 +8,7 @@ import threading
 import time
 
 from claudia import client, config, systeme
-from claudia.affichage import toile
+from claudia.affichage import dessins, toile
 from claudia.config import tr
 
 ENCRE, PAPIER, DOUX = '10131f', 'f3f5fc', '9aa3bd'
@@ -16,13 +16,13 @@ TEINTES = {'ecoute': '5b74ff', 'enregistre': 'ff5c8a', 'transcrit': 'ff5c8a', 'r
 VISIBLES = ('enregistre', 'transcrit', 'reflechit', 'parle', 'attend')
 
 
-def ecran():
+def ecran(place=()):
     if systeme.WINDOWS:
         import ctypes
         u = ctypes.windll.user32
         return 0, 0, u.GetSystemMetrics(0), u.GetSystemMetrics(1)
     from claudia import x11
-    return x11.ecran()
+    return x11.ecran(place)
 
 
 def onde(t, x, y, large, etat, teinte, temps):
@@ -79,6 +79,7 @@ class Bulle:
         self.Q, self.etat, self.phrases, self.texte, self.fin, self.fiche, self.vu_fiche, self.question = queue.Queue(), 'coupe', [], '', 0, None, None, ''
         self.bande, self.volet = toile.Fenetre(), toile.Fenetre()
         self.tb, self.tv = toile.Toile(680 * self.e, 220 * self.e), toile.Toile(350 * self.e, 800 * self.e)
+        self.calque, self.td, self.formes, self.fin_formes, self.place = toile.Fenetre(), None, [], 0, ()
         self.t0, self.cle, self.taille, self.perdu = time.time(), None, (1, 1), 0
 
     def ecoute(self):
@@ -109,8 +110,23 @@ class Bulle:
             self.question = ''
         elif genre == 'fiche':
             self.fiche = d
+        elif genre == 'dessin':
+            self.formes, self.fin_formes, self.place = (self.formes if d['garder'] else []) + d['formes'], d['fin'], d['place']
+            self.dessine()
         if genre == 'phrase' and not self.texte:
             self.fin = t
+
+    def dessine(self):
+        if self.td:
+            self.td.ferme()
+            self.td = None
+        if not self.formes:
+            return self.calque.cache()
+        X, Y, L, H = ecran(self.place) or self.z
+        x, y, l, h = dessins.cadre(self.formes, L, H, self.e)
+        self.td = toile.Toile(l, h)
+        dessins.peint(self.td, self.formes, L, H, self.e, x, y)
+        self.calque.montre(self.td, X + x, Y + y)
 
     def tour(self):
         "Un pas ; renvoie combien de temps rien ne changera, sauf evenement."
@@ -122,6 +138,12 @@ class Bulle:
             self.fin = t + max(1.8, len(self.texte) / 15)
         elif t >= self.fin:
             self.texte = ''
+        if self.formes:
+            if t >= self.fin_formes:
+                self.formes = []
+                self.dessine()
+            else:
+                self.calque.montre(self.td, *self.calque.dernier[:2], neuve=False) if self.calque.dernier else self.dessine()
         etat = 'attend' if self.question else 'parle' if self.texte else self.etat
         visible = config.lis('bulle') and (etat in VISIBLES)
         if visible:
@@ -138,7 +160,7 @@ class Bulle:
         elif not f:
             self.volet.cache()
         self.vu_fiche = f
-        return .05 if visible else max(.05, min(1, f['fin'] - t)) if f else 1
+        return .05 if visible else max(.05, min([1] + ([f['fin'] - t] if f else []) + ([self.fin_formes - t] if self.formes else [])))
 
 
 def main():

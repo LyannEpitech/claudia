@@ -84,7 +84,7 @@ def regles():
     """Claude Code accepte seul les simples lectures, sans poser de question. Ces regles l'obligent a en poser une pour les secrets d'un projet,
     et lui ferment les fichiers de Claudia (« // » : chemin complet)."""
     d = '//' + config.DONNEES.as_posix().lstrip('/')
-    prives = ('app.json*', 'reglages.json*', 'services.json*', 'claudia.db*', '*.log', 'sessions/**')
+    prives = ('app.json*', 'reglages.json*', 'services.json*', 'partage-ecran.json*', 'claudia.db*', '*.log', 'sessions/**')
     return {'permissions': {'deny': [f'{o}({d}/{p})' for p in prives for o in ('Read', 'Edit')],
                             'ask': [f'Read({p})' for p in ('**/.env', '**/.env.*', '**/.netrc', '**/id_rsa', '**/id_ed25519', '~/.ssh/**', '~/.aws/**', '~/.gnupg/**')]
                             + [f'Bash(*{m}*)' for m in ('.env', '.ssh', '.aws', '.gnupg', '.netrc', 'id_rsa', 'id_ed25519')] if config.lis('garde') else []}}  # droits.py trie ensuite

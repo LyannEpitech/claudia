@@ -48,13 +48,17 @@ def touche_enfoncee(code):
     return bool(b[code >> 3 & 31] >> (code & 7) & 1)
 
 
-def ecran():
-    "(x, y, largeur, hauteur) de l'ecran principal, ou None."
+def ecran(place=()):
+    "(x, y, largeur, hauteur) de l'ecran pose a cette place, sinon de l'ecran principal, ou None."
     c = connexion()
     if not c:
         return None
     try:
         t = subprocess.run(['xrandr', '--query'], capture_output=True, text=True, timeout=3).stdout
+        for m in re.finditer(r' connected (?:primary )?(\d+)x(\d+)\+(\d+)\+(\d+)', t):
+            l, h, x, y = map(int, m.groups())
+            if [x, y] == list(place):
+                return x, y, l, h
         m = re.search(r' connected primary (\d+)x(\d+)\+(\d+)\+(\d+)', t) or re.search(r' connected (\d+)x(\d+)\+(\d+)\+(\d+)', t)
         if m:
             l, h, x, y = map(int, m.groups())

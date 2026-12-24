@@ -6,6 +6,7 @@ import sys
 from claudia import client
 
 T, N = {'type': 'string'}, {'type': 'number'}
+ZONE = {'type': 'array', 'items': {'type': 'number'}, 'minItems': 4, 'maxItems': 4}
 OUTILS = {}
 
 
@@ -27,7 +28,15 @@ outil('rappels', 'Liste les rappels à venir.')
 outil('retenir', 'Garde un fait ou une préférence pour toutes les conversations futures. Jamais un secret.', ['fait'], fait=T)
 outil('ouvrir', "Ouvre une adresse web, un dossier, un fichier dans l'éditeur, une application par son nom, ou « editeur » pour le projet.", ['quoi'], quoi=T)
 outil('presse_papiers', 'Lit le presse-papiers, ou y copie un texte avec copier.', copier=T)
-outil('voir_ecran', "Image de l'écran, maintenant. Seulement si la question porte sur ce qui est affiché.")
+outil('voir_ecran', "Image de l'écran, maintenant. Seulement si la question porte sur ce qui est affiché. Avec zone, un morceau agrandi, pour lire un petit texte ou viser juste. Avec depuis, les images des dernières secondes (30 au plus), pour « qu'est-ce qui vient de se passer ».",
+      vue={'type': 'integer', 'description': "vue dont zone donne les pixels ; sans elle, la dernière"}, zone=ZONE, depuis={'type': 'number', 'description': 'secondes'})
+outil('annoter', "Dessine sur l'écran de la personne, par-dessus ses fenêtres, pour lui montrer quelque chose. Les dessins s'effacent seuls, ou dès que la page dessous change. Un nouvel appel remplace les dessins, sauf avec garder.", ['formes'],
+      formes={'type': 'array', 'minItems': 1, 'maxItems': 12, 'items': {'type': 'object', 'required': ['forme', 'zone'], 'additionalProperties': False, 'properties': {
+          'forme': {'type': 'string', 'enum': ['cercle', 'cadre', 'fleche', 'trait', 'surligne', 'texte'], 'description': 'cercle : entoure. fleche : pointe vers la zone, départ choisi tout seul. trait : de (x1, y1) à (x2, y2). texte : une étiquette seule.'},
+          'zone': {**ZONE, 'description': "[x1, y1, x2, y2] : le rectangle exact, au plus juste, de l'élément visé, en pixels de la vue. La marge autour est ajoutée toute seule."},
+          'texte': {'type': 'string', 'description': 'étiquette courte, facultative : « 1 », « clique ici »'}, 'couleur': {'type': 'string', 'enum': ['rouge', 'bleu', 'vert', 'jaune']}}}},
+      vue={'type': 'integer', 'description': "vue dont viennent les coordonnées ; sans elle, la dernière"}, secondes=N, garder={'type': 'boolean'})
+outil('effacer_dessins', "Efface les dessins de l'écran.")
 outil('montrer', 'Ouvre une page du dashboard.', ['vue'], vue={'type': 'string', 'enum': ['accueil', 'projets', 'taches', 'agenda', 'activite', 'reglages']})
 
 
