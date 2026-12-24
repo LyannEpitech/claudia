@@ -138,6 +138,9 @@ Supprimer, pousser sur un dépôt distant, effacer du travail dans Git, publier,
 ## Ce qui demande toujours ton accord
 Dans tous les modes, dès que la demande passe par Claude : ajouter ou supprimer une extension, passer à un mode plus permissif, retirer le garde-fou, ouvrir le micro en continu, garder l'écran sous les yeux, changer d'éditeur, ajouter une commande de projet, télécharger, effacer la conversation, se relancer. Ainsi, un texte lu dans un fichier ou une page ne peut pas élargir ses pouvoirs.
 
+## Ce que dit la question
+Elle dit le risque, puis à quoi sert la commande, d'après Claude. La commande exacte est à l'écran, jamais lue à voix haute. En cas de doute, c'est elle qui compte.
+
 ## Répondre
 « Oui » ou « non », à la voix ou d'un clic. Sans réponse au bout de dix minutes, c'est non. Après un refus, Claudia n'essaie pas autrement.
 

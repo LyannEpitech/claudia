@@ -51,7 +51,7 @@ function carteEchange (e) {
 }
 function permission (q) {
   const r = accord => fait(() => api('/api/permission', { id: q.id, accord }))
-  return h('section.permission', { 'aria-label': q.phrase }, h('h2', null, q.phrase), h('p.petit', null, [q.dossier, q.origine.startsWith('tache') ? t('tâche de fond', 'background task') : null, q.danger ? t('difficile à annuler', 'hard to undo') : null].filter(Boolean).join(' · ')),
+  return h('section.permission', { 'aria-label': q.phrase }, h('h2', null, q.phrase), q.but ? h('p', null, q.but) : null, h('p.petit', null, [q.dossier, q.origine.startsWith('tache') ? t('tâche de fond', 'background task') : null, q.danger ? t('difficile à annuler', 'hard to undo') : null].filter(Boolean).join(' · ')),
     changement(q.outil, q.detail) ?? h('pre', null, q.resume), h('div.ligne', null, h('button.b.fort', { onclick: r(true) }, t('Accepter', 'Allow')), h('button.b', { onclick: r(false) }, t('Refuser', 'Refuse')), h('span.petit.doux', null, t('ou réponds « oui » ou « non »', 'or answer "yes" or "no"'))))
 }
 function accueil () {

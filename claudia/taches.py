@@ -108,7 +108,7 @@ class Taches:
             raise ValueError(tr(f'Aucune tâche {i}.', f'No task {i}.'))
         x, t = L[0], self.L.get(i) or {}
         A = self.c.base.lis('select id,t,outil,resume,decision,ok from activite where origine=? and t>=? order by id desc limit 300', f'tache {i}', x['t'])
-        return {**x, 'etape': t.get('etape', ''), 'dit': t.get('dit', ''), 'attend': [q['phrase'] for q in self.c.droits.en_attente(f'tache {i}')] if t else [], 'actions': A[::-1]}
+        return {**x, 'etape': t.get('etape', ''), 'dit': t.get('dit', ''), 'attend': [f"{q['phrase']} {q['but']}".strip() for q in self.c.droits.en_attente(f'tache {i}')] if t else [], 'actions': A[::-1]}
 
     def arrete(self, i):
         t = self.L.get(i)

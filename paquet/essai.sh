@@ -14,7 +14,7 @@ claudia installer voix
 import os, faster_whisper
 from claudia.voix.service import Parleur
 Parleur()._piper()('Bonjour.', 'essai.wav'); assert os.path.getsize('essai.wav') > 10000"
-desktop-file-validate /usr/share/applications/claudia-assistante.desktop
+sudo apt-get install -y -q desktop-file-utils >/dev/null; desktop-file-validate /usr/share/applications/claudia-assistante.desktop
 # La fenetre WebKit s'ouvre et le dashboard s'y connecte
 sudo apt-get install -y -q xvfb dbus-x11 >/dev/null
 /opt/claudia/python/bin/python3 -Ps - <<'FIN' > url

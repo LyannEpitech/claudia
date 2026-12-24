@@ -32,7 +32,7 @@ class Conversation(AvecCoeur):
         for rep, fin in (('Oui, vas-y.', "C'est supprimé."), ('Non.', "D'accord, je ne touche à rien.")):
             self.c.entend('supprime le dossier vieux')
             attends(self.c.droits.en_attente)
-            self.assertIn('Je peux supprimer des fichiers ?', self.dits)
+            self.assertTrue(any(x.startswith('Je peux supprimer des fichiers ? ') for x in self.dits), self.dits)
             self.c.entend(rep)
             attends(lambda: fin in self.dits)
             self.repos()

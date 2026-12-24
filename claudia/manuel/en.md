@@ -138,6 +138,9 @@ Deleting, pushing to a remote repository, discarding work in Git, publishing, in
 ## What always needs your OK
 In every mode, as soon as the request goes through Claude: adding or deleting an extension, switching to a more permissive mode, removing the safety net, keeping the microphone open, keeping an eye on the screen, changing the editor, adding a project command, downloading, erasing the conversation, restarting. This way, text read in a file or a page cannot widen her powers.
 
+## What the question says
+It states the risk, then what the command is for, according to Claude. The exact command is on screen, never read aloud. If in doubt, the command is what counts.
+
 ## Answering
 "Yes" or "no", by voice or with a click. No answer after ten minutes means no. After a refusal, Claudia does not try another way.
 
