@@ -33,6 +33,12 @@ dit({'type': 'system', 'subtype': 'init', 'model': 'faux', 'tools': [], 'mcp_ser
 sys.stdin.reconfigure(encoding='utf8')
 for ligne in sys.stdin:
     m = json.loads(ligne)
+    if m['type'] == 'control_request':
+        r = m['request']
+        x = {'mcp_status': {'mcpServers': [{'name': 'claudia', 'status': 'connected'}, {'name': 'service', 'status': 'needs-auth'}]},
+             'mcp_authenticate': {'authUrl': 'https://exemple.fr/entrer' if r.get('serverName') == 'service' else 'file:///etc/passwd'}}.get(r['subtype'], {})
+        dit({'type': 'control_response', 'response': {'subtype': 'success', 'request_id': m['request_id'], 'response': x}})
+        continue
     if m['type'] != 'user':
         continue
     q = m['message']['content']

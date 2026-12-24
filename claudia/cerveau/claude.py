@@ -1,7 +1,7 @@
 """Une session Claude Code permanente, reliee par des lignes JSON : une question entre, le texte sort au fil de l'ecriture.
 
 Elle utilise l'installation et la connexion Claude Code de la personne (« claude auth login »), jamais une cle API.
-Les reglages, hooks et autorisations de Claude Code ne sont pas charges : chaque outil passe par claudia.cerveau.droits."""
+Les reglages, hooks et autorisations de Claude Code ne sont pas charges, ni ceux des extensions : chaque outil passe par claudia.cerveau.droits."""
 import glob
 import json
 import os
@@ -13,7 +13,8 @@ import threading
 import time
 from pathlib import Path
 
-from claudia import config, systeme
+from claudia import config, extensions, systeme
+from claudia.config import tr
 from claudia.systeme import SANS_FENETRE
 
 OUTILS = 'Bash,Read,Edit,Write,NotebookEdit,Glob,Grep,WebSearch,WebFetch,Task'
@@ -84,8 +85,8 @@ def regles():
     """Claude Code accepte seul les simples lectures, sans poser de question. Ces regles l'obligent a en poser une pour les secrets d'un projet,
     et lui ferment les fichiers de Claudia (« // » : chemin complet)."""
     d = '//' + config.DONNEES.as_posix().lstrip('/')
-    prives = ('app.json*', 'reglages.json*', 'services.json*', 'partage-ecran.json*', 'claudia.db*', '*.log', 'sessions/**')
-    return {'permissions': {'deny': [f'{o}({d}/{p})' for p in prives for o in ('Read', 'Edit')],
+    prives = ('app.json*', 'reglages.json*', 'services.json*', 'partage-ecran.json*', 'extensions.json*', 'claudia.db*', '*.log', 'sessions/**')
+    return {'disableAllHooks': True, 'disableSkillShellExecution': True, 'disableBundledSkills': True, 'permissions': {'deny': [f'{o}({d}/{p})' for p in prives for o in ('Read', 'Edit')],
                             'ask': [f'Read({p})' for p in ('**/.env', '**/.env.*', '**/.netrc', '**/id_rsa', '**/id_ed25519', '~/.ssh/**', '~/.aws/**', '~/.gnupg/**')]
                             + [f'Bash(*{m}*)' for m in ('.env', '.ssh', '.aws', '.gnupg', '.netrc', 'id_rsa', 'id_ed25519')] if config.lis('garde') else []}}  # droits.py trie ensuite
 
@@ -94,17 +95,19 @@ def commande(exe, consignes, modele, effort, origine):
     d = Path(config.chemin('sessions'))
     d.mkdir(exist_ok=True)
     env = {k: v for k, v in os.environ.items() if k.startswith('CLAUDIA_')}
-    S = {'claudia': {'command': systeme.python(), 'args': ['-m', 'claudia.cerveau.outils'], 'env': {**env, 'CLAUDIA_ORIGINE': origine, 'PYTHONPATH': str(config.RACINE), 'PYTHONIOENCODING': 'utf-8'}}}
+    S = {'claudia': {'command': systeme.python(), 'args': ['-m', 'claudia.cerveau.outils'], 'env': {**env, 'CLAUDIA_ORIGINE': origine, 'PYTHONPATH': str(config.RACINE), 'PYTHONIOENCODING': 'utf-8'}, 'alwaysLoad': True}}
     perso = serveurs_perso()
-    S.update({n: perso[n] for n in config.lis('mcp') if n in perso and n != 'claudia'})
+    dossiers, ajoutes = extensions.pour_claude()
+    S.update({n: c for n, c in {**ajoutes, **{n: perso[n] for n in config.lis('mcp') if n in perso}}.items() if n != 'claudia'})
+    outils = OUTILS + (',Skill' if dossiers else '') + (',ToolSearch' if len(S) > 1 else '')  # ToolSearch : les outils des serveurs ajoutes n'alourdissent pas chaque question
     nom = re.sub(r'\W', '_', origine)
     f, g = d / f'{nom}.mcp.json', d / f'{nom}.md'
     f.touch(mode=0o600)
     f.write_text(json.dumps({'mcpServers': S}), encoding='utf8')
     g.write_text(consignes, encoding='utf8')
     return [exe, '-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--model', modele, *(('--effort', effort) if effort else ()),
-            '--append-system-prompt-file', str(g), '--tools', OUTILS, '--strict-mcp-config', '--mcp-config', str(f), '--permission-mode', 'default', '--permission-prompt-tool', 'stdio',
-            '--settings', json.dumps(regles()), '--setting-sources', '', '--no-session-persistence', '--disable-slash-commands']
+            '--append-system-prompt-file', str(g), '--tools', outils, '--strict-mcp-config', '--mcp-config', str(f), '--permission-mode', 'default', '--permission-prompt-tool', 'stdio',
+            '--settings', json.dumps(regles()), '--setting-sources', '', '--no-session-persistence', *([x for d in dossiers for x in ('--plugin-dir', d)] or ['--disable-slash-commands'])]
 
 
 class Session:
@@ -114,7 +117,7 @@ class Session:
 
     def __init__(self, dossier, cmd, demande_droit, journal=lambda m: None, annule=lambda i: None):
         self.dossier, self.journal, self.demande_droit, self.annule = str(dossier), journal, demande_droit, annule
-        self.file, self.tours, self.infos, self.questions, self.ecrit = queue.Queue(), 0, {}, {}, threading.Lock()
+        self.file, self.tours, self.infos, self.questions, self.ecrit, self.attendus = queue.Queue(), 0, {}, {}, threading.Lock(), {}
         self.erreurs = open(config.chemin('claude-erreurs.log'), 'a', encoding='utf8')
         self.p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self.erreurs, cwd=self.dossier, env=environnement(), creationflags=SANS_FENETRE)
         threading.Thread(target=self._lit, daemon=True).start()
@@ -132,6 +135,21 @@ class Session:
         self.tours += 1
         c = [{'type': 'image', 'source': {'type': 'base64', 'media_type': m, 'data': b}} for m, b in images] + [{'type': 'text', 'text': texte}] if images else texte
         self._envoie({'type': 'user', 'message': {'role': 'user', 'content': c}, 'parent_tool_use_id': None})
+
+    def controle(self, quoi, delai=10, **k):
+        "Demande a Claude Code lui-meme (etat des serveurs, connexion), sans question a Claude."
+        i, q = f'ctl-{time.time_ns()}', queue.Queue()
+        self.attendus[i] = q
+        try:
+            self._envoie({'type': 'control_request', 'request_id': i, 'request': {'subtype': quoi, **k}})
+            r = q.get(timeout=delai)
+        except (queue.Empty, OSError, ValueError):
+            raise OSError(tr('Claude Code ne répond pas.', 'Claude Code is not answering.')) from None
+        finally:
+            self.attendus.pop(i, None)
+        if r.get('subtype') != 'success':
+            raise OSError(str(r.get('error') or quoi)[:300])
+        return r.get('response') or {}
 
     def interrompt(self):
         for i in list(self.questions.values()):
@@ -193,6 +211,10 @@ class Session:
                 self.file.put(('outil', {'id': v['content_block'].get('id'), 'nom': v['content_block'].get('name', '')}))
             elif v.get('type') == 'message_stop':
                 self.file.put(('message', None))
+        elif t == 'control_response':
+            q = self.attendus.get((e.get('response') or {}).get('request_id'))
+            if q:
+                q.put(e['response'])
         elif t == 'control_request':
             self._droit(e)
         elif t == 'control_cancel_request':

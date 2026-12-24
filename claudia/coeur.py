@@ -7,7 +7,7 @@ import threading
 import time
 from pathlib import Path
 
-from claudia import __version__, config, projets, reflexes, systeme
+from claudia import __version__, config, extensions, projets, reflexes, systeme
 from claudia.base import Base
 from claudia.bus import Bus
 from claudia.cerveau import claude, consignes
@@ -227,7 +227,7 @@ class Coeur:
             self.log(f'micros : {e!r}')
             M = []
         L.append({'nom': 'Micro', 'ok': bool(M), 'detail': ', '.join(M[:3]), 'faire': '' if M else tr('Branche un micro', 'Plug in a microphone')})
-        return {'L': L, 'micros': M, 'mcp': sorted(claude.serveurs_perso()), 'donnees': str(config.DONNEES), 'racines': [str(r) for r in config.racines()]}
+        return {'L': L, 'micros': M, 'donnees': str(config.DONNEES), 'racines': [str(r) for r in config.racines()]}
 
     # --- outils de Claude (claudia.cerveau.outils les transmet ici)
     def outil(self, nom, a, origine='conversation'):
@@ -369,6 +369,79 @@ class Coeur:
         except (OSError, ValueError) as e:
             self.log(f'regard : {e}')
             return (), ''
+
+    # --- extensions
+    def extensions(self):
+        return {**extensions.liste(), 'claude': extensions.chez_claude(), 'perso': sorted(claude.serveurs_perso()), 'catalogue': len(extensions.catalogue_brut())}
+
+    def extensions_changees(self):
+        "La session en cours finit sa reponse ; la suivante aura les extensions."
+        self.bus.dit('extensions', _role='page')
+        self.ligne.prepare()
+
+    def _session(self):
+        s = self.ligne.s
+        if not s or not s.vivante() or not hasattr(s, 'controle'):
+            raise OSError(tr("Claude n'est pas ouvert.", 'Claude is not running.'))
+        return s
+
+    def serveurs_etat(self):
+        "Etat des serveurs MCP dans la conversation en cours, sans appeler Claude."
+        if self.ligne.signature != self.ligne._signature() or not self.ligne.s:  # Claude se rouvre
+            return {'pret': False, 'L': {}}
+        r = self._session().controle('mcp_status')
+        return {'pret': True, 'L': {s['name']: {'etat': s.get('status'), 'erreur': str(s.get('error') or '')[:300], 'outils': [o.get('name') for o in s.get('tools') or []][:200]} for s in r.get('mcpServers') or [] if s.get('name') != 'claudia'}}
+
+    def serveur_connecte(self, nom):
+        "Ouvre la page de connexion du service dans le navigateur. Le jeton reste gere par Claude Code."
+        r = self._session().controle('mcp_authenticate', 40, serverName=nom)
+        if r.get('authUrl'):
+            if not re.match(r'https://|http://(?:localhost|127\.0\.0\.1)[:/]', r['authUrl']):
+                raise ValueError(tr('Adresse de connexion refusée.', 'Sign-in address refused.'))
+            systeme.ouvre(r['authUrl'])
+        return {'ouvert': bool(r.get('authUrl'))}
+
+    def extension_enleve(self, genre, nom):
+        if genre == 'serveur':
+            try:
+                self._session().controle('mcp_clear_auth', 5, serverName=nom)  # oublie aussi la connexion au service
+            except OSError:
+                pass
+        extensions.enleve(genre, nom)
+        self.extensions_changees()
+
+    def o_extensions(self, origine, chercher='', examiner=''):
+        if examiner:
+            r = extensions.examine(examiner)
+            return ('à télécharger' if r['telecharge'] else 'sur ce PC') + '\n' + '\n'.join(f"{e['genre']} {e['nom']} | {extensions.taille(e['taille'])}, {e['fichiers']} fichier(s){' | déjà ajouté' if e['deja'] else ''}" for e in r['elements'][:80])
+        if chercher:
+            return '\n'.join(f"{e['cle']} | {e['desc'][:200]}" for e in extensions.catalogue(chercher)[:12]) or 'rien dans le catalogue ; un lien GitHub marche aussi'
+        v = extensions.liste()
+        L = [f"{g} {x['nom']} | {'active' if x['actif'] else 'en pause'}{' | ' + (x.get('desc') or '')[:160] if x.get('desc') else ''}{' | il manque ' + ', '.join(x['manque']) if x.get('manque') else ''}" for g, k in (('skill', 'skills'), ('plugin', 'plugins'), ('serveur', 'serveurs')) for x in v[k]]
+        return '\n'.join(L) or 'aucune extension'
+
+    def o_extension(self, origine, action, nom='', source='', elements=(), description='', contenu='', configuration=''):
+        if origine != 'conversation':
+            raise ValueError('une tâche de fond ne change pas les extensions')
+        if action == 'ajouter':
+            r = 'ajouté : ' + ', '.join(extensions.ajoute(source, elements))
+        elif action == 'ecrire':
+            r = 'skill écrite : ' + extensions.ecrit(nom, description, contenu)
+        elif action == 'serveur':
+            r = 'serveur ajouté : ' + ', '.join(extensions.ajoute_serveurs(configuration, nom))
+        elif action in ('activer', 'desactiver', 'enlever'):
+            x = extensions.trouve(nom)
+            if not x:
+                raise ValueError(f'extension « {nom} » introuvable')
+            if action == 'enlever':
+                self.extension_enleve(*x)
+                return f'{x[1]} supprimé'
+            extensions.active(*x, action == 'activer')
+            r = f"{x[1]} {'activé' if action == 'activer' else 'en pause'}"
+        else:
+            raise ValueError('action inconnue')
+        self.extensions_changees()
+        return r + '. Disponible dès la prochaine question.'
 
     def o_montrer(self, origine, vue):
         self.ouvre_dashboard(vue)

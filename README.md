@@ -53,7 +53,19 @@ On répond « oui » ou « non », ou d'un clic. Sans réponse au bout de dix mi
 
 La demande avant l'irréversible reconnaît les commandes courantes : supprimer, pousser, publier, installer, écrire hors du projet, lire un `.env` ou une clé. **C'est un filet contre une phrase mal comprise, pas un bac à sable.** Un script lancé par une commande anodine peut faire autre chose. Garde tes projets sous Git.
 
-Les réglages, hooks et autorisations de ton Claude Code ne sont pas repris. Le `CLAUDE.md` ou `AGENTS.md` du projet l'est. Tes serveurs MCP ne sont ouverts que si tu les coches.
+Les réglages, hooks et autorisations de ton Claude Code ne sont pas repris. Le `CLAUDE.md` ou `AGENTS.md` du projet l'est. Skills, plugins et serveurs MCP ne servent que si tu les ajoutes à Claudia.
+
+## Extensions
+
+Page **Extensions** du dashboard, ou à la voix : « installe le plugin… », « crée une skill pour… », « mets en pause la skill… », « supprime le serveur… ».
+
+- **Skills et plugins** : un lien GitHub, un dossier, une archive `.zip` ou `.skill`, le catalogue de ton Claude Code, ou une skill écrite sur place. Claudia montre ce que la source contient et sa taille avant de télécharger.
+- **Serveurs MCP** : colle une adresse, une commande, un bloc JSON ou une ligne `claude mcp add …`. La page montre l'état du serveur, ses outils, et ouvre la connexion au service si besoin.
+- Tout se met en pause ou se supprime, et compte dès la question suivante. Ton Claude Code n'est pas modifié : Claudia travaille sur une copie.
+
+À l'ajout, Claudia retire ce qui passerait outre tes permissions : autorisations accordées d'avance (`allowed-tools`), hooks, programmes et réglages d'un plugin. À la voix, tout ajout ou suppression demande ton accord, même en mode libre. Avec le garde-fou, elle demande aussi avant de lancer le script d'une extension ou d'utiliser un outil MCP dont le nom annonce un envoi, une publication, un paiement ou une suppression.
+
+Une skill reste un texte que Claude suit, et un serveur MCP local est un programme qui tourne avec tes droits : n'ajoute que ce en quoi tu as confiance.
 
 ## Modèles et effort
 

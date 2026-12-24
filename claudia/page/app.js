@@ -1,9 +1,10 @@
 import { etat as langue, t, h, icone, api, alerte, fait, nom, heure, jour, quand, duree, rendu, diff, changement, onde } from './outils.js'
+import { extensions as pageExtensions } from './extensions.js'
 
 const $ = s => document.querySelector(s)
 const M = { echanges: [], permissions: [], rappels: [], notes: [], executions: new Map(), taches: new Map(), projets: [], etat: {}, reglages: {}, vif: '', outils: [], images: [] }
-const VUES = { accueil, projets, taches, agenda, activite, reglages }
-const NOMS = () => ({ accueil: t('Accueil', 'Home'), projets: t('Projets', 'Projects'), taches: t('Tâches', 'Tasks'), agenda: t('Agenda', 'Planner'), activite: t('Activité', 'Activity'), reglages: t('Réglages', 'Settings') })
+const VUES = { accueil, projets, taches, agenda, activite, extensions, reglages }
+const NOMS = () => ({ accueil: t('Accueil', 'Home'), projets: t('Projets', 'Projects'), taches: t('Tâches', 'Tasks'), agenda: t('Agenda', 'Planner'), activite: t('Activité', 'Activity'), extensions: t('Extensions', 'Extensions'), reglages: t('Réglages', 'Settings') })
 let vue = '', suivi = {}, choisi = null, brouillon = ''
 const ligneOnde = onde()
 
@@ -242,6 +243,9 @@ function activite () {
   return page(t('Activité', 'Activity'), t("Tout ce que Claude a lu, lancé ou modifié ici, et ce que tu as accepté ou refusé. Les entrées de plus de 90 jours s'effacent.", 'Everything Claude read, ran or changed here, and what you allowed or refused. Entries older than 90 days are erased.'), h('div.pile', null, L, h('div', null, plus)))
 }
 
+// --- extensions
+function extensions () { return pageExtensions(M, suivi, page, regle) }
+
 // --- reglages
 function reglages () {
   const R = M.reglages, g = k => fait(async e => { const i = e.target; await regle(k, i.type === 'checkbox' ? i.checked : i.type === 'range' || i.type === 'number' ? Number(i.value) : i.value) })
@@ -265,7 +269,7 @@ function reglages () {
     }
   }
   remplit()
-  const diag = h('div', null, h('p.doux', null, t('Contrôle en cours…', 'Checking…'))), micros = h('select', { onchange: g('micro') }, h('option', { value: R.micro }, R.micro || t('Celui du système', 'System default'))), mcp = h('div'), memoire = h('textarea', { rows: 5, 'aria-label': t('Mémoire', 'Memory') })
+  const diag = h('div', null, h('p.doux', null, t('Contrôle en cours…', 'Checking…'))), micros = h('select', { onchange: g('micro') }, h('option', { value: R.micro }, R.micro || t('Celui du système', 'System default'))), memoire = h('textarea', { rows: 5, 'aria-label': t('Mémoire', 'Memory') })
   const racines = h('textarea', { rows: 3, onchange: fait(async e => { await regle('racines', e.target.value.split('\n').map(x => x.trim()).filter(Boolean)); await chargeProjets(true) }) })
   const PERM = { libre: [MODES().libre, t('Claudia agit tout de suite.', 'Claudia acts right away.')], demander: [MODES().demander, t('Elle demande avant chaque modification et chaque commande. Les simples lectures passent.', 'She asks before every change and every command. Plain reads go through.')], lecture: [MODES().lecture, t('Elle lit et explique, sans rien modifier.', 'She reads and explains, and changes nothing.')] }
   suivi = {
@@ -277,7 +281,6 @@ function reglages () {
         diag.replaceChildren(...r.L.map(x => h('div.rang', null, h('span.etat.' + (x.ok ? 'bon' : 'mal'), null, x.ok ? t('prêt', 'ready') : t('manque', 'missing')), h('div.corps', null, x.nom, h('div.petit.doux.mono', null, x.ok ? x.detail : x.faire)))))
         racines.value = r.racines.join('\n')
         micros.replaceChildren(h('option', { value: '' }, t('Celui du système', 'System default')), ...r.micros.map(m => h('option', { value: m, selected: m === R.micro }, m)))
-        mcp.replaceChildren(...(r.mcp.length ? r.mcp.map(n => h('label.rang', null, h('input', { type: 'checkbox', checked: R.mcp.includes(n), onchange: fait(e => regle('mcp', e.target.checked ? [...M.reglages.mcp, n] : M.reglages.mcp.filter(x => x !== n))) }), n)) : [h('p.doux.petit', null, t('Aucun serveur MCP dans ta configuration Claude Code.', 'No MCP server in your Claude Code configuration.'))]))
       }).catch(x => diag.replaceChildren(h('p', null, x.message)))
     }
   }
@@ -290,7 +293,7 @@ function reglages () {
       coche('voix', t('Répondre à voix haute', 'Answer out loud'), ''), ligne(t('Vitesse de la voix', 'Voice speed'), '', h('input', { type: 'range', min: 0.6, max: 1.8, step: 0.1, value: R.vitesse, onchange: g('vitesse') })), ligne(t('Micro', 'Microphone'), '', micros),
       ligne(t('Touche « parler »', '"Talk" key'), t('Code de la touche à maintenir. 0 : celle à gauche du 1. Sous Wayland, lie plutôt un raccourci du bureau à « claudia parler ».', 'Key code to hold. 0: the key left of 1. On Wayland, bind a desktop shortcut to "claudia talk" instead.'), h('input', { type: 'number', min: 0, max: 1023, value: R.touche, onchange: g('touche') })),
       texte('vocabulaire', t('Mots à reconnaître', 'Words to recognise'), t('Noms propres, bibliothèques, sigles. Au prochain démarrage de la voix.', 'Names, libraries, acronyms. Applied when voice restarts.'), 'Kubernetes, Zustand, Élodie'), coche('bulle', t("Bulle à l'écran", 'On-screen bubble'), t("Montre ce que dit Claudia par-dessus les autres fenêtres, et ses dessins sur l'écran.", 'Shows what Claudia says above other windows, and her drawings on the screen.'))),
-    h('section.carte', null, h('h2', null, 'Claude'), ligne(t('Modèle de conversation', 'Conversation model'), t('Liste donnée par ton Claude Code.', 'List provided by your Claude Code.'), paires[0].modele), ligne(t("Niveau d'effort", 'Effort level'), t("Court : les réponses arrivent vite. Plus haut : Claude réfléchit plus longtemps et consomme davantage ton abonnement.", 'Low: answers come fast. Higher: Claude thinks longer and uses more of your plan.'), paires[0].effort), ligne(t('Modèle des tâches de fond', 'Background task model'), '', paires[1].modele), ligne(t("Effort des tâches de fond", 'Background task effort'), '', paires[1].effort), ligne(t('Tes serveurs MCP', 'Your MCP servers'), t('Coche ceux que Claudia peut utiliser.', 'Tick those Claudia may use.'), mcp, true)),
+    h('section.carte', null, h('h2', null, 'Claude'), ligne(t('Modèle de conversation', 'Conversation model'), t('Liste donnée par ton Claude Code.', 'List provided by your Claude Code.'), paires[0].modele), ligne(t("Niveau d'effort", 'Effort level'), t("Court : les réponses arrivent vite. Plus haut : Claude réfléchit plus longtemps et consomme davantage ton abonnement.", 'Low: answers come fast. Higher: Claude thinks longer and uses more of your plan.'), paires[0].effort), ligne(t('Modèle des tâches de fond', 'Background task model'), '', paires[1].modele), ligne(t("Effort des tâches de fond", 'Background task effort'), '', paires[1].effort)),
     h('section.carte', null, h('h2', null, t('Écran', 'Screen')), h('p.petit.doux', null, t("Quand tu parles de ce qui est affiché, Claudia envoie une image de l'écran à Claude, puis peut entourer ou pointer la réponse. L'image part chez Anthropic avec tout ce qui est visible, et n'est jamais écrite sur le disque.", 'When you talk about what is displayed, Claudia sends a picture of the screen to Claude, then can circle or point at the answer. The picture goes to Anthropic with everything visible, and is never written to disk.')),
       coche('regard', t("Garder l'écran sous les yeux", 'Keep an eye on the screen'), t("Réponse plus rapide, et les 30 dernières secondes restent en mémoire sur ce PC (« qu'est-ce qui vient de se passer ? »). Sinon, Claudia ne regarde que si tu en parles, et arrête après trois minutes.", 'Faster answers, and the last 30 seconds stay in memory on this PC ("what just happened?"). Otherwise Claudia only looks when you mention the screen, and stops after three minutes.'))),
     h('section.carte', null, h('h2', null, t('Projets', 'Projects')), ligne(t('Dossiers où chercher', 'Folders to search'), t('Un par ligne.', 'One per line.'), racines, true), texte('editeur', t('Éditeur de code', 'Code editor'), t('Vide : le premier trouvé sur ce PC.', 'Empty: the first one found on this PC.'), 'code')),
@@ -325,6 +328,7 @@ const RECUS = {
   sonne (d) { alerte(d.texte) },
   montre (d) { window.focus(); if (d.vue) location.hash = d.vue },
   alerte (d) { alerte(d.texte) },
+  extensions () { suivi.extensions?.() },
   reglages (d) { const l = M.reglages.langue, r = M.reglages.regard; M.reglages = d; if (l !== d.langue) charge(); else if (r !== d.regard && vue === 'reglages') dessine(); else { cadre(); suivi.reglages?.() } }
 }
 async function charge () {

@@ -18,7 +18,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from claudia import config, projets, systeme
+from claudia import config, extensions, projets, systeme
 from claudia.cerveau import consignes, modeles
 from claudia.config import tr
 
@@ -117,6 +117,34 @@ def _oublie(c, d):
     c.ligne.prepare()
 
 
+def _extension(c, d):
+    "Toutes les actions de la page Extensions."
+    a, genre, nom = d['action'], str(d.get('genre', '')), str(d.get('nom', ''))
+    r = {}
+    if a == 'examiner':
+        return extensions.examine(d['source'])
+    if a == 'connecter':
+        return c.serveur_connecte(nom)
+    if a == 'enlever':
+        return c.extension_enleve(genre, nom)
+    if a == 'ajouter':
+        r = {'noms': extensions.ajoute(d['source'], [str(x) for x in d.get('elements') or []])}
+    elif a == 'ecrire':
+        r = {'noms': [extensions.ecrit(nom, str(d.get('description', '')), str(d.get('contenu', '')), d.get('texte'))]}
+    elif a == 'serveur':
+        r = {'noms': extensions.ajoute_serveurs(str(d['configuration']), nom, str(d.get('prives', '')))}
+    elif a == 'activer':
+        extensions.active(genre, nom, d['actif'] is True)
+    elif a == 'valeurs':
+        extensions.valeurs(d['valeurs'])
+    elif a != 'relancer':
+        raise ValueError('action')
+    if a == 'relancer':
+        c.ligne.signature = None
+    c.extensions_changees()
+    return r
+
+
 GETS = {
     '/api/tout': lambda c, q: c.tout(),
     '/api/etat': lambda c, q: c.etat(),
@@ -129,6 +157,10 @@ GETS = {
     '/api/activite': lambda c, q: {'L': c.activite(int(q['avant']) if q.get('avant') else None)},
     '/api/memoire': lambda c, q: {'texte': consignes.memoire()},
     '/api/modeles': lambda c, q: {'L': modeles.liste()},
+    '/api/extensions': lambda c, q: c.extensions(),
+    '/api/extensions/etat': lambda c, q: c.serveurs_etat(),
+    '/api/extensions/catalogue': lambda c, q: {'L': extensions.catalogue(q.get('q', ''))[:40]},
+    '/api/extensions/texte': lambda c, q: {'texte': extensions.texte(q['nom'])},
     '/api/diagnostic': lambda c, q: c.diagnostic(),
     '/api/vocabulaire': lambda c, q: {'L': [p.name for p in projets.liste()[:25]]},
 }
@@ -156,6 +188,7 @@ POSTS = {
     '/api/memoire': _memoire,
     '/api/oublier': _oublie,
     '/api/service': _service,
+    '/api/extension': _extension,
     '/api/outil': lambda c, d: {'r': c.outil(str(d['nom']), d.get('a') or {}, str(d.get('origine', 'conversation')))},
 }
 

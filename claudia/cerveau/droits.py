@@ -10,11 +10,12 @@ import threading
 import time
 from pathlib import Path
 
-from claudia import config
+from claudia import config, extensions
 from claudia.config import tr
 
+EXTENSION = 'mcp__claudia__extension'  # donne de nouveaux pouvoirs a Claude : toujours l'accord de la personne
 DELAI = 600  # secondes : sans reponse, c'est non
-SURS = {'WebSearch', 'WebFetch', 'Read', 'Glob', 'Grep', 'Task', 'TodoWrite', 'ToolSearch', 'LS'}
+SURS = {'Skill', 'WebSearch', 'WebFetch', 'Read', 'Glob', 'Grep', 'Task', 'TodoWrite', 'ToolSearch', 'LS'}
 EDITEURS = {'Edit', 'Write', 'NotebookEdit', 'MultiEdit'}
 _DEBUT = r'(?:^|[;&|(`]|\$\(|\b(?:then|do|else|env|nohup|time|xargs)\b)\s*(?:\w+=\S*\s+)*'
 IRREVERSIBLE = [(re.compile(_DEBUT + m, re.I | re.M), fr, en) for m, fr, en in (
@@ -35,6 +36,7 @@ IRREVERSIBLE = [(re.compile(_DEBUT + m, re.I | re.M), fr, en) for m, fr, en in (
     (re.compile(r'\bfind\b.*\s-(?:delete|exec\s+rm)\b'), 'supprimer des fichiers', 'delete files'),
     (re.compile(r'\b(?:drop\s+(?:table|database|schema)|truncate\s+table)\b', re.I), 'effacer une base de données', 'erase a database'),
 ]
+SERVICE = re.compile(r'(?:^|[_-])(?:send|delete|remove|destroy|drop|purge|trash|archive|publish|post|pay|purchase|buy|order|refund|charge|transfer|invite|share|merge|deploy|cancel|revoke|reply|forward)(?:$|[_-])')
 SENSIBLES = re.compile(r'(?:^|/)(?:\.env(?:\..+)?|\.ssh|\.gnupg|\.aws|\.netrc|\.bashrc|\.zshrc|\.profile|\.gitconfig|id_[a-z0-9]+|authorized_keys)(?:/|$)')
 
 
@@ -49,11 +51,14 @@ def dedans(chemin, dossier):
 def interdit(outil, d, dossier):
     "Les propres fichiers de Claudia (cle locale, reglages, base) : Claude pourrait s'y accorder des droits. Jamais, dans aucun mode."
     prive = config.DONNEES
+    lisibles = [prive / 'extensions' / x for x in ('perso', 'plugins')]  # une skill renvoie a ses propres fichiers
     if outil in ('Bash', 'PowerShell'):
         c = os.path.expandvars(str(d.get('command', '')).replace('~', str(Path.home())))
-        reste = c.replace(str(prive / 'espace'), '')
-        return str(prive) in reste or bool(re.search(r'\bapp\.json\b.*\bcle\b|X-Claudia-Cle|/api/(?:permission|reglages)\b|\bclaudia\.(?:client|config|cerveau|serveur)\b', reste))
+        reste = c if '..' in c else c.replace(str(prive / 'espace'), '').replace(str(lisibles[0]), '').replace(str(lisibles[1]), '')
+        return str(prive) in reste or bool(re.search(r'\bapp\.json\b.*\bcle\b|X-Claudia-Cle|/api/(?:permission|reglages|extension\w*)\b|\bclaudia\.(?:client|config|cerveau|serveur|extensions)\b', reste))
     f = d.get('file_path') or d.get('notebook_path') or d.get('path')
+    if f and outil in ('Read', 'Glob', 'Grep') and any(dedans(str(f), x) for x in lisibles):
+        return False
     return bool(f) and dedans(str(f), prive) and not dedans(str(f), prive / 'espace') or bool(f) and str(f).startswith('~') and dedans(os.path.expanduser(str(f)), prive)
 
 
@@ -64,6 +69,8 @@ def danger(outil, d, dossier):
         for m, fr, en in IRREVERSIBLE:
             if m.search(c):
                 return tr(fr, en)
+        if str(config.DONNEES / 'extensions') in os.path.expandvars(c.replace('~', str(Path.home()))):
+            return tr("lancer un programme d'une extension", 'run a program from an extension')
         if any(SENSIBLES.search(m) for m in re.split(r'[\s;|&<>"\'=()]+', c.replace('\\', '/'))):
             return tr('toucher à un fichier sensible', 'touch a sensitive file')
         return None
@@ -73,6 +80,10 @@ def danger(outil, d, dossier):
             return tr('écrire hors du projet', 'write outside the project')
         if SENSIBLES.search(f.replace('\\', '/')):
             return tr('modifier un fichier sensible', 'change a sensitive file')
+    if outil.startswith('mcp__') and not outil.startswith('mcp__claudia__'):
+        s, _, n = outil[5:].partition('__')
+        if SERVICE.search(re.sub(r'(?<=[a-z0-9])(?=[A-Z])', '_', n).lower()):
+            return tr(f"agir sur {s.replace('_', ' ')} avec « {n.replace('_', ' ')} »", f"act on {s.replace('_', ' ')} with \"{n.replace('_', ' ')}\"")
     return None
 
 
@@ -91,7 +102,9 @@ def resume(outil, d):
 
 def phrase(outil, d, grave=None):
     "La question, telle qu'elle est dite."
-    if grave:
+    if outil == EXTENSION:
+        x = extensions.annonce(d)
+    elif grave:
         x = grave
     elif outil in EDITEURS:
         x = tr(f"modifier {Path(str(d.get('file_path') or d.get('notebook_path') or '')).name}", f"change {Path(str(d.get('file_path') or d.get('notebook_path') or '')).name}")
@@ -115,6 +128,8 @@ class Droits:
             return 'non', None
         if outil == 'Read' and SENSIBLES.search(str(d.get('file_path', '')).replace('\\', '/')) and config.lis('garde'):
             return 'demande', tr('lire un fichier sensible', 'read a sensitive file')
+        if outil == EXTENSION:
+            return ('non' if mode == 'lecture' else 'demande'), None
         if outil in SURS or outil.startswith('mcp__claudia__'):
             return 'oui', None
         if mode == 'lecture':

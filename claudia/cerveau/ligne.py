@@ -7,7 +7,7 @@ import threading
 import time
 from pathlib import Path
 
-from claudia import config, projets
+from claudia import config, extensions, projets
 from claudia.cerveau import claude, consignes, droits, modeles
 from claudia.cerveau.decoupe import Decoupe
 from claudia.config import tr
@@ -77,7 +77,7 @@ class Ligne:
     def _signature(self):
         "Ce qui oblige a ouvrir une autre session."
         d = self.dossier()
-        return str(d), config.lis('modele'), config.lis('effort'), config.lis('permission') == 'lecture', config.lis('garde'), config.langue(), tuple(config.lis('mcp')), consignes.memoire()
+        return str(d), config.lis('modele'), config.lis('effort'), config.lis('permission') == 'lecture', config.lis('garde'), config.langue(), tuple(config.lis('mcp')), extensions.empreinte(), consignes.memoire()
 
     def _session(self, dossier):
         exe = claude.programme()

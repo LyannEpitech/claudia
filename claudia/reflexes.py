@@ -5,7 +5,7 @@ import re
 import threading
 import time
 
-from claudia import config, projets
+from claudia import config, extensions, projets
 from claudia.cerveau import modeles
 from claudia.config import tr
 from claudia.projets import plat
@@ -148,6 +148,23 @@ def reflexe(t, c):
             for e in L:
                 c.executions.arrete(e.id)
             return tr("C'est arrêté.", 'Stopped.') if L else tr('Rien ne tourne sur ce projet.', 'Nothing is running on this project.')
+
+    # --- extensions
+    if re.fullmatch(r"(?:(?:quelles?|liste|montre|donne|what|which|list|show)(?: moi| me)?(?: sont| are)? )?(?:tes|les|your|the)? ?(?:skills?|plugins?|extensions?|competences|serveurs mcp|mcp(?: servers?)?)(?: (?:as tu|tu as|do you have|installes?|installees|installed))?", p) and len(p.split()) > 1:
+        v = extensions.liste()
+        L = [x['nom'].replace('-', ' ') for k in ('skills', 'plugins', 'serveurs') for x in v[k] if x['actif'] and not x.get('plugin')]
+        c.ouvre_dashboard('extensions')
+        return tr(f"J'ai {len(L)} extension{'s' if len(L) > 1 else ''} : ", f"I have {len(L)} extension{'s' if len(L) > 1 else ''}: ") + ', '.join(L[:8]) + (tr(', et d\'autres.', ', and more.') if len(L) > 8 else '.') if L else tr("Je n'ai aucune extension active. Tu peux en ajouter dans le dashboard.", 'I have no active extension. You can add some in the dashboard.')
+    m = re.fullmatch(r"(?P<a>re ?active|active|allume|enable|turn on|desactive|eteins|mets en pause|disable|turn off|pause)(?: moi)?(?: (?:la|le|l|the))? (?P<g>skill|competence|plugin|extension|serveur(?: mcp)?|server|mcp)(?: mcp)? (?P<n>.+)", p)
+    if m:
+        x = extensions.trouve(m['n'], {'skill': 'skill', 'competence': 'skill', 'plugin': 'plugin', 'extension': ''}.get(m['g'], 'serveur'))
+        if not x:
+            return tr(f"Je ne trouve pas d'extension « {original(t, m['n'])} ».", f"I cannot find an extension called {original(t, m['n'])}.")
+        oui = not re.match('desactive|eteins|mets|disable|turn off|pause', m['a'])
+        extensions.active(*x, oui)
+        c.extensions_changees()
+        d = x[1].replace('-', ' ')
+        return tr(f'{d} est activé.', f'{d} is on.') if oui else tr(f'{d} est en pause.', f'{d} is paused.')
 
     # --- Claudia elle-meme
     m = re.fullmatch(r"(?:(?:passe|mets toi|switch|go)(?: en| to| in| into)? )?mode (?P<m>[a-z ]+?)|(?:switch to |go to )?(?P<e>free|ask|read only) mode", p)

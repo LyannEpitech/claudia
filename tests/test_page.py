@@ -43,7 +43,7 @@ class Pages(AvecServeur):
         self.c.note('claudia', 'Bonjour.\n\n### Titre\na | b\n```\n' + 'x' * 300 + '\n```\n<img src=x onerror="window.pirate=1">')
         for large in (1200, 375):
             self.ouvre(f'http://127.0.0.1:{self.port}/?cle={self.s.cle}', large)
-            for vue, texte in (('accueil', 'Bonjour.'), ('projets', 'boutique'), ('taches', 'Tâches de fond'), ('agenda', 'Notes et rappels'), ('activite', 'Activité'), ('reglages', "Demander avant l'irréversible")):
+            for vue, texte in (('accueil', 'Bonjour.'), ('projets', 'boutique'), ('taches', 'Tâches de fond'), ('agenda', 'Notes et rappels'), ('activite', 'Activité'), ('extensions', 'Aucune skill pour'), ('reglages', "Demander avant l'irréversible")):
                 self.js(f'location.hash = {vue!r}')
                 self.montre(texte)
                 self.assertLessEqual(self.js('document.querySelector("#vue").scrollWidth - document.querySelector("#vue").clientWidth'), 0, (vue, large))
@@ -84,6 +84,46 @@ class Pages(AvecServeur):
             attends(lambda: config.lis('modele') == v and self.js(niveaux) == n)
         self.js(f'(s => {{ s.value = "claude-haiku-4-5-20251001"; s.dispatchEvent(new Event("change")) }})({choix})')
         self.montre('Aucun pour ce modèle')
+        self.propre()
+
+    def test_extensions(self):
+        "Ecrire une skill, la mettre en pause, ajouter un serveur avec une cle qui ne revient jamais, tout supprimer."
+        from claudia import extensions as x
+        from tests.test_extensions import vide
+        vide()
+        self.addCleanup(vide)
+        met = lambda aide, v: attends(lambda: self.js(f'(z => z ? (z.value = {v!r}, 1) : 0)([...document.querySelectorAll(".champ")].find(c => c.innerText.startsWith({aide!r}))?.querySelector("input, textarea"))'))
+        self.ouvre(f'http://127.0.0.1:{self.port}/?cle={self.s.cle}&vue=extensions')
+        self.clique('Écrire une skill')
+        met('Nom', 'Mot du jour')
+        met("Quand l'utiliser", '<img src=x onerror="window.pirate=1">')
+        met("Ce qu'elle doit faire", 'Dis girafe.')
+        self.clique('Créer la skill')
+        self.montre('mot-du-jour')
+        self.js('document.querySelector("[aria-label=\'Activer mot-du-jour\']").click()')
+        attends(lambda: not x.lis()['skills']['mot-du-jour']['actif'])
+        self.clique('Modifier')
+        attends(lambda: self.js('document.querySelector("[aria-label=\'SKILL.md\']")?.value.includes("Dis girafe.")'))
+        self.js('(z => { z.value += "Et souris."; z.focus() })(document.querySelector("[aria-label=\'SKILL.md\']"))')
+        x.ecrit('autre', 'ajoutee ailleurs', 'x')
+        self.c.extensions_changees()
+        self.montre('ajoutee ailleurs')  # la liste a change, la saisie et le curseur restent
+        self.assertTrue(self.js('document.activeElement.value?.endsWith("Et souris.")'))
+        self.clique('Enregistrer')
+        attends(lambda: 'Et souris.' in x.texte('mot-du-jour'))
+        self.clique('Serveur MCP')
+        met('Adresse, commande', 'https://mcp.service.fr/mcp')
+        met('Clés', 'Authorization: Bearer SECRET')
+        self.clique('Ajouter le serveur')
+        self.montre('https://mcp.service.fr/mcp')
+        self.montre('connexion à faire')
+        self.assertNotIn('SECRET', self.js('document.documentElement.outerHTML'))
+        self.js('window.confirm = () => true')
+        for n in ('service', 'mot-du-jour', 'autre'):
+            attends(lambda: self.js(f'(b => b ? (b.click(), 1) : 0)(document.querySelector("[aria-label=\'Supprimer {n}\']"))'))
+            attends(lambda: self.js(f'!document.querySelector("[aria-label=\'Supprimer {n}\']")'))
+        self.assertEqual((x.lis()['skills'], x.lis()['serveurs']), ({}, {}))
+        self.assertIsNone(self.js('window.pirate'))
         self.propre()
 
     def test_landing(self):

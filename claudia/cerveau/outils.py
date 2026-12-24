@@ -37,7 +37,10 @@ outil('annoter', "Dessine sur l'écran de la personne, par-dessus ses fenêtres,
           'texte': {'type': 'string', 'description': 'étiquette courte, facultative : « 1 », « clique ici »'}, 'couleur': {'type': 'string', 'enum': ['bleu', 'rose', 'jaune', 'vert', 'rouge'], 'description': "bleu, la couleur de Claudia, si elle est omise : le cas normal. rose : un second élément à distinguer. jaune : attention. vert : bon. rouge : erreur. Ou celle que la personne demande."}}}},
       vue={'type': 'integer', 'description': "vue dont viennent les coordonnées ; sans elle, la dernière"}, secondes=N, garder={'type': 'boolean'})
 outil('effacer_dessins', "Efface les dessins de l'écran.")
-outil('montrer', 'Ouvre une page du dashboard.', ['vue'], vue={'type': 'string', 'enum': ['accueil', 'projets', 'taches', 'agenda', 'activite', 'reglages']})
+outil('extensions', "Tes extensions : skills, plugins, serveurs MCP. Sans rien, la liste. Avec chercher, le catalogue de plugins. Avec examiner (lien GitHub, dossier, archive ou nom du catalogue), ce que la source contient et son poids.", chercher=T, examiner=T)
+outil('extension', "Change tes extensions ; la personne doit accepter. ajouter : source déjà examinée avec « extensions », et elements (noms) s'il y en a plusieurs. ecrire : crée une skill, avec nom, description (quand l'utiliser) et contenu (consignes en Markdown). serveur : ajoute un serveur MCP, avec nom et configuration (adresse, commande ou JSON), jamais une clé. activer, desactiver, enlever : nom.", ['action'],
+      action={'type': 'string', 'enum': ['ajouter', 'ecrire', 'serveur', 'activer', 'desactiver', 'enlever']}, nom=T, source=T, elements={'type': 'array', 'items': T, 'maxItems': 100}, description=T, contenu=T, configuration=T)
+outil('montrer', 'Ouvre une page du dashboard.', ['vue'], vue={'type': 'string', 'enum': ['accueil', 'projets', 'taches', 'agenda', 'activite', 'extensions', 'reglages']})
 
 
 def appelle(nom, a):
