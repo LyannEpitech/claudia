@@ -5,7 +5,7 @@ import time
 from pathlib import Path
 
 from claudia import config
-from claudia.cerveau import claude, consignes
+from claudia.cerveau import claude, consignes, modeles
 from claudia.cerveau.decoupe import Decoupe
 from claudia.cerveau.ligne import OUTIL_MAX, Activite
 from claudia.config import tr
@@ -21,7 +21,7 @@ class Taches:
         exe = claude.programme()
         if not exe:
             raise ValueError(tr("Claude Code n'est pas installé.", 'Claude Code is not installed.'))
-        cmd = claude.commande(exe, consignes.consignes(dossier, tache=True), config.lis('modele_taches'), config.lis('effort_taches'), origine)
+        cmd = claude.commande(exe, consignes.consignes(dossier, tache=True), config.lis('modele_taches'), modeles.effort(config.lis('modele_taches'), config.lis('effort_taches')), origine)
         return claude.Session(dossier, cmd, lambda o, d, r: self.c.droits.juge(o, d, dossier, origine, r), self.c.log, self.c.droits.annule)
 
     def lance(self, consigne, dossier):

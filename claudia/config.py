@@ -1,6 +1,7 @@
 """Reglages de Claudia, gardes dans un seul fichier JSON hors du depot. Relus des qu'ils changent, par tous les services."""
 import json
 import os
+import re
 import sys
 import threading
 from pathlib import Path
@@ -12,15 +13,18 @@ DONNEES = Path(os.environ.get('CLAUDIA_DONNEES') or systeme.dossier_donnees()).e
 FICHIER = DONNEES / 'reglages.json'
 PORT = 47910
 
+EFFORTS = ('low', 'medium', 'high', 'xhigh', 'max')
+MODELE = re.compile(r'[a-z0-9][\w.:\[\]-]{0,80}')       # la liste vient de Claude Code (cerveau/modeles.py)
+
 # nom : (valeur de depart, controle)
 CHOIX = {
     'langue': ('', ('', 'fr', 'en')),                       # vide : celle du systeme
     'permission': ('libre', ('libre', 'demander', 'lecture')),
     'garde': (True, bool),                                  # demande quand meme avant l'irreversible
-    'modele': ('sonnet', ('haiku', 'sonnet', 'opus')),
-    'effort': ('low', ('low', 'medium', 'high')),
-    'modele_taches': ('sonnet', ('haiku', 'sonnet', 'opus')),
-    'effort_taches': ('medium', ('low', 'medium', 'high')),
+    'modele': ('sonnet', MODELE),
+    'effort': ('low', EFFORTS),
+    'modele_taches': ('sonnet', MODELE),
+    'effort_taches': ('medium', EFFORTS),
     'eveil': (False, bool),                                 # micro ouvert, reagit au mot « Claudia »
     'micro': ('', str),
     'touche': (0, int),                                     # 0 : touche a gauche du 1
@@ -59,6 +63,9 @@ def valide(nom, v):
             raise ValueError(nom)
     elif c is str:
         if not isinstance(v, str) or len(v) > 2000:
+            raise ValueError(nom)
+    elif c is MODELE:
+        if not isinstance(v, str) or not c.fullmatch(v):
             raise ValueError(nom)
     elif c is int:
         if isinstance(v, bool) or not isinstance(v, int) or not 0 <= v < 1024:

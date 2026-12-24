@@ -24,7 +24,7 @@ function cadre () {
     h('select', { 'aria-label': t('Permissions', 'Permissions'), title: t('Ce que Claudia peut faire sans demander', 'What Claudia may do without asking'), onchange: fait(e => regle('permission', e.target.value)) }, Object.entries(MODES()).map(([k, x]) => h('option', { value: k, selected: k === M.reglages.permission }, x))))
   document.title = (M.permissions.length ? '● ' : '') + `${NOMS()[vue] ?? ''} · Claudia`
 }
-const regle = async (k, v) => { M.reglages = await api('/api/reglages', { [k]: v }); cadre() }
+const regle = async (k, v) => { M.reglages = await api('/api/reglages', { [k]: v }); cadre(); suivi.reglages?.() }
 function va () {
   const v = location.hash.slice(1)
   const nouvelle = VUES[v] ? v : 'accueil'
@@ -248,12 +248,29 @@ function reglages () {
   const coche = (k, a, b) => ligne(a, b, h('input', { type: 'checkbox', checked: R[k], onchange: g(k) }))
   const choix = (k, a, b, o) => ligne(a, b, h('select', { onchange: g(k) }, Object.entries(o).map(([v, x]) => h('option', { value: v, selected: v === R[k] }, x))))
   const texte = (k, a, b, p = '') => ligne(a, b, h('input', { type: 'text', value: R[k], placeholder: p, onchange: g(k) }))
-  const modeles = { haiku: t('Haiku, le plus rapide', 'Haiku, fastest'), sonnet: t('Sonnet, équilibré', 'Sonnet, balanced'), opus: t('Opus, le plus capable', 'Opus, most capable') }, efforts = { low: t('Court', 'Low'), medium: t('Moyen', 'Medium'), high: t('Long', 'High') }
+  const EFFORTS = { low: t('Court', 'Low'), medium: t('Moyen', 'Medium'), high: t('Long', 'High'), xhigh: t('Très long', 'Extra high'), max: t('Maximal', 'Max') }, ordre = Object.keys(EFFORTS)
+  const POUR = { fable: t('le plus capable', 'most capable'), opus: t('travail complexe', 'complex work'), sonnet: t('équilibré', 'balanced'), haiku: t('le plus rapide', 'fastest') }
+  const paires = [['modele', 'effort'], ['modele_taches', 'effort_taches']].map(([m, e]) => ({ m, e, modele: h('select', { onchange: g(m) }), effort: h('select', { onchange: g(e) }) }))
+  let catalogue = []
+  const remplit = () => {
+    for (const x of paires) {
+      const v = M.reglages[x.m], voulu = M.reglages[x.e], fiche = catalogue.find(f => f.valeur === v)
+      const option = f => h('option', { value: f.valeur, selected: f.valeur === v }, f.valeur === 'default' ? t('Conseillé par Claude', 'Recommended by Claude') + ` : ${f.nom}` : f.nom + (POUR[f.valeur] ? `, ${POUR[f.valeur]}` : ''))
+      const anciens = catalogue.filter(f => f.ancien)
+      x.modele.replaceChildren(...(fiche ? [] : [option({ valeur: v, nom: v })]), ...catalogue.filter(f => !f.ancien).map(option), ...(anciens.length ? [h('optgroup', { label: t('Versions précédentes', 'Earlier versions') }, anciens.map(option))] : []))
+      const L = fiche ? fiche.efforts : ordre, pris = L.filter(n => ordre.indexOf(n) <= ordre.indexOf(voulu)).at(-1)
+      x.effort.replaceChildren(...(L.length ? L.map(n => h('option', { value: n, selected: n === pris }, `${EFFORTS[n]} (${n})`)) : [h('option', null, t('Aucun pour ce modèle', 'None for this model'))]))
+      x.effort.disabled = !L.length
+    }
+  }
+  remplit()
   const diag = h('div', null, h('p.doux', null, t('Contrôle en cours…', 'Checking…'))), micros = h('select', { onchange: g('micro') }, h('option', { value: R.micro }, R.micro || t('Celui du système', 'System default'))), mcp = h('div'), memoire = h('textarea', { rows: 5, 'aria-label': t('Mémoire', 'Memory') })
   const racines = h('textarea', { rows: 3, onchange: fait(async e => { await regle('racines', e.target.value.split('\n').map(x => x.trim()).filter(Boolean)); await chargeProjets(true) }) })
   const PERM = { libre: [MODES().libre, t('Claudia agit tout de suite.', 'Claudia acts right away.')], demander: [MODES().demander, t('Elle demande avant chaque modification et chaque commande. Les simples lectures passent.', 'She asks before every change and every command. Plain reads go through.')], lecture: [MODES().lecture, t('Elle lit et explique, sans rien modifier.', 'She reads and explains, and changes nothing.')] }
   suivi = {
+    reglages: remplit,
     pret () {
+      api('/api/modeles').then(r => { catalogue = r.L; remplit() }).catch(alerte)
       api('/api/memoire').then(r => { memoire.value = r.texte }).catch(alerte)
       api('/api/diagnostic').then(r => {
         diag.replaceChildren(...r.L.map(x => h('div.rang', null, h('span.etat.' + (x.ok ? 'bon' : 'mal'), null, x.ok ? t('prêt', 'ready') : t('manque', 'missing')), h('div.corps', null, x.nom, h('div.petit.doux.mono', null, x.ok ? x.detail : x.faire)))))
@@ -272,7 +289,7 @@ function reglages () {
       coche('voix', t('Répondre à voix haute', 'Answer out loud'), ''), ligne(t('Vitesse de la voix', 'Voice speed'), '', h('input', { type: 'range', min: 0.6, max: 1.8, step: 0.1, value: R.vitesse, onchange: g('vitesse') })), ligne(t('Micro', 'Microphone'), '', micros),
       ligne(t('Touche « parler »', '"Talk" key'), t('Code de la touche à maintenir. 0 : celle à gauche du 1. Sous Wayland, lie plutôt un raccourci du bureau à « claudia parler ».', 'Key code to hold. 0: the key left of 1. On Wayland, bind a desktop shortcut to "claudia talk" instead.'), h('input', { type: 'number', min: 0, max: 1023, value: R.touche, onchange: g('touche') })),
       texte('vocabulaire', t('Mots à reconnaître', 'Words to recognise'), t('Noms propres, bibliothèques, sigles. Au prochain démarrage de la voix.', 'Names, libraries, acronyms. Applied when voice restarts.'), 'Kubernetes, Zustand, Élodie'), coche('bulle', t("Bulle à l'écran", 'On-screen bubble'), t('Montre ce que dit Claudia par-dessus les autres fenêtres.', 'Shows what Claudia says above other windows.'))),
-    h('section.carte', null, h('h2', null, 'Claude'), choix('modele', t('Modèle de conversation', 'Conversation model'), '', modeles), choix('effort', t('Temps de réflexion', 'Thinking effort'), t('Court : les réponses arrivent plus vite.', 'Low: answers come faster.'), efforts), choix('modele_taches', t('Modèle des tâches de fond', 'Background task model'), '', modeles), choix('effort_taches', t('Réflexion des tâches', 'Task effort'), '', efforts), ligne(t('Tes serveurs MCP', 'Your MCP servers'), t('Coche ceux que Claudia peut utiliser.', 'Tick those Claudia may use.'), mcp, true)),
+    h('section.carte', null, h('h2', null, 'Claude'), ligne(t('Modèle de conversation', 'Conversation model'), t('Liste donnée par ton Claude Code.', 'List provided by your Claude Code.'), paires[0].modele), ligne(t("Niveau d'effort", 'Effort level'), t("Court : les réponses arrivent vite. Plus haut : Claude réfléchit plus longtemps et consomme davantage ton abonnement.", 'Low: answers come fast. Higher: Claude thinks longer and uses more of your plan.'), paires[0].effort), ligne(t('Modèle des tâches de fond', 'Background task model'), '', paires[1].modele), ligne(t("Effort des tâches de fond", 'Background task effort'), '', paires[1].effort), ligne(t('Tes serveurs MCP', 'Your MCP servers'), t('Coche ceux que Claudia peut utiliser.', 'Tick those Claudia may use.'), mcp, true)),
     h('section.carte', null, h('h2', null, t('Projets', 'Projects')), ligne(t('Dossiers où chercher', 'Folders to search'), t('Un par ligne.', 'One per line.'), racines, true), texte('editeur', t('Éditeur de code', 'Code editor'), t('Vide : le premier trouvé sur ce PC.', 'Empty: the first one found on this PC.'), 'code')),
     h('section.carte', null, h('h2', null, t('Mémoire', 'Memory')), ligne(t('Ce que Claudia retient de toi', 'What Claudia remembers about you'), t('Relu à chaque conversation. Tu peux tout modifier.', 'Read at every conversation. You can edit all of it.'), memoire, true), h('div.ligne', null, h('button.b', { onclick: fait(async () => { await api('/api/memoire', { texte: memoire.value }); alerte(t('Mémoire gardée.', 'Memory saved.')) }) }, t('Garder', 'Save')),
       h('button.b.mal.droite', { onclick: fait(async () => { if (confirm(t('Effacer toute la conversation ? Impossible à annuler.', 'Erase the whole conversation? This cannot be undone.'))) { await api('/api/oublier', {}); M.echanges = []; alerte(t('Conversation effacée.', 'Conversation erased.')) } }) }, t('Effacer la conversation', 'Erase the conversation')))),
@@ -304,7 +321,7 @@ const RECUS = {
   fiche (d) { M.fiche = d; suivi.cote?.() },
   sonne (d) { alerte(d.texte) },
   montre (d) { window.focus(); if (d.vue) location.hash = d.vue },
-  reglages (d) { const l = M.reglages.langue; M.reglages = d; if (l !== d.langue) charge(); else cadre() }
+  reglages (d) { const l = M.reglages.langue; M.reglages = d; if (l !== d.langue) charge(); else { cadre(); suivi.reglages?.() } }
 }
 async function charge () {
   const d = await api('/api/tout')

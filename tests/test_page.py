@@ -10,6 +10,7 @@ from unittest import mock
 from claudia import config
 from tests.outils import attends
 from tests.pilote import Pilote, chrome
+from tests.test_modeles import L as LISTE, avec_liste
 from tests.test_serveur import AvecServeur
 
 
@@ -68,6 +69,21 @@ class Pages(AvecServeur):
     def anglais(self):
         self.c.bus.dit('reglages', **{**config.tout(), 'langue': 'en'})
         self.montre('Settings')
+        self.propre()
+
+    def test_modeles(self):
+        "Tous les modeles, et les seuls niveaux que chacun accepte."
+        avec_liste(self)
+        self.ouvre(f'http://127.0.0.1:{self.port}/?cle={self.s.cle}&vue=reglages')
+        choix = '[...document.querySelectorAll("select")].find(s => [...s.options].some(o => o.value === "claude-opus-4-8"))'
+        niveaux = f'[...{choix}.closest(".reglage").nextElementSibling.querySelectorAll("option")].map(o => o.value).join()'
+        attends(lambda: self.js(f'!!{choix}'))
+        self.assertEqual(self.js(f'{choix}.options.length'), len(LISTE) + 1)  # et « sonnet », choisi mais absent de cette liste
+        for v, n in (('claude-opus-4-6', 'low,medium,high,max'), ('opus', 'low,medium,high,xhigh,max')):
+            self.js(f'(s => {{ s.value = {v!r}; s.dispatchEvent(new Event("change")) }})({choix})')
+            attends(lambda: config.lis('modele') == v and self.js(niveaux) == n)
+        self.js(f'(s => {{ s.value = "claude-haiku-4-5-20251001"; s.dispatchEvent(new Event("change")) }})({choix})')
+        self.montre('Aucun pour ce modèle')
         self.propre()
 
     def test_landing(self):

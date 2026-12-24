@@ -19,7 +19,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from claudia import config, projets, systeme
-from claudia.cerveau import consignes
+from claudia.cerveau import consignes, modeles
 from claudia.config import tr
 
 PAGE = Path(__file__).with_name('page')
@@ -120,6 +120,7 @@ GETS = {
     '/api/executions': lambda c, q: {'L': c.base.lis('select id,t,fin,projet,nom,commande,code,verdict from executions order by id desc limit 60')},
     '/api/activite': lambda c, q: {'L': c.activite(int(q['avant']) if q.get('avant') else None)},
     '/api/memoire': lambda c, q: {'texte': consignes.memoire()},
+    '/api/modeles': lambda c, q: {'L': modeles.liste()},
     '/api/diagnostic': lambda c, q: c.diagnostic(),
     '/api/vocabulaire': lambda c, q: {'L': [p.name for p in projets.liste()[:25]]},
 }

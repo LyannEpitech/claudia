@@ -55,6 +55,14 @@ La demande avant l'irréversible reconnaît les commandes courantes : supprimer,
 
 Les réglages, hooks et autorisations de ton Claude Code ne sont pas repris. Le `CLAUDE.md` ou `AGENTS.md` du projet l'est. Tes serveurs MCP ne sont ouverts que si tu les coches.
 
+## Modèles et effort
+
+Réglages, Claude : tous les modèles ouverts à ton compte, versions précédentes comprises, avec les niveaux d'effort que chacun accepte (`low`, `medium`, `high`, `xhigh`, `max`). La conversation et les tâches de fond ont chacune leur choix.
+
+La liste vient de Claude Code : un nouveau modèle apparaît quand Claude Code est à jour. Si plusieurs versions sont installées, Claudia prend la plus récente, y compris celle de l'application Claude. `CLAUDIA_CLAUDE` impose un programme précis.
+
+À la voix : « passe sur Opus », « utilise Opus 4.8 », « utilise Fable pour les tâches de fond », « mets l'effort au maximum », « quel modèle utilises-tu ? ».
+
 ## Vie privée
 
 - Le son ne quitte pas le PC et n'est jamais enregistré.

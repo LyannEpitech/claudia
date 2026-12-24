@@ -19,17 +19,39 @@ from claudia.systeme import SANS_FENETRE
 OUTILS = 'Bash,Read,Edit,Write,NotebookEdit,Glob,Grep,WebSearch,WebFetch,Task'
 
 
+_versions = {}
+
+
+def version(exe):
+    "(2, 1, 354), lue dans le chemin quand il la donne, sinon demandee une fois au programme."
+    vrai = Path(exe).resolve()
+    m = re.search(r'(?:claude[\\/]versions|claude-code)[\\/](\d+)\.(\d+)\.(\d+)', str(vrai))
+    if not m:
+        try:
+            cle = str(vrai), vrai.stat().st_mtime_ns
+            if cle not in _versions:
+                _versions[cle] = subprocess.run([exe, '--version'], capture_output=True, text=True, errors='replace', timeout=15, env=environnement(), creationflags=SANS_FENETRE).stdout
+            m = re.match(r'(\d+)\.(\d+)\.(\d+)', _versions[cle])
+        except (OSError, subprocess.SubprocessError):
+            pass
+    return tuple(map(int, m.groups())) if m else (0, 0, 0)
+
+
 def programme():
-    "Chemin du programme claude : CLAUDIA_CLAUDE, le PATH, l'installation habituelle, sinon celui de l'application Claude."
-    x = os.environ.get('CLAUDIA_CLAUDE') or shutil.which('claude')
+    """Chemin du programme claude : CLAUDIA_CLAUDE, sinon le plus recent entre le PATH, l'installation habituelle et celui de l'application Claude.
+    Les nouveaux modeles demandent souvent une version recente."""
+    x = os.environ.get('CLAUDIA_CLAUDE')
     if x:
         return x
-    L = [str(Path.home() / '.local' / 'bin' / ('claude.exe' if systeme.WINDOWS else 'claude'))]
+    L = [shutil.which('claude'), str(Path.home() / '.local' / 'bin' / ('claude.exe' if systeme.WINDOWS else 'claude'))]
     if systeme.WINDOWS:
-        motif = os.path.join('Claude', 'claude-code', '*', '*', 'claude.exe')
-        for base in (os.environ.get('APPDATA', ''), os.path.join(os.environ.get('LOCALAPPDATA', ''), 'Packages', 'Claude_*', 'LocalCache', 'Roaming')):
-            L += sorted(glob.glob(os.path.join(base, motif)), key=lambda p: [int(n) for n in re.findall(r'\d+', Path(p).parts[-3])], reverse=True)
-    return next((p for p in L if os.path.exists(p)), None)
+        bases = [os.environ.get('APPDATA', ''), os.path.join(os.environ.get('LOCALAPPDATA', ''), 'Packages', 'Claude_*', 'LocalCache', 'Roaming')]
+    else:
+        bases = [os.environ.get('XDG_CONFIG_HOME') or str(Path.home() / '.config')]
+    for b in bases:
+        L += glob.glob(os.path.join(b, 'Claude', 'claude-code', '*', '*', 'claude.exe' if systeme.WINDOWS else 'claude'))
+    L = [p for p in dict.fromkeys(L) if p and os.path.isfile(p) and os.access(p, os.X_OK)]
+    return max(L, key=version) if len(L) > 1 else L[0] if L else None
 
 
 def environnement():
@@ -80,7 +102,7 @@ def commande(exe, consignes, modele, effort, origine):
     f.touch(mode=0o600)
     f.write_text(json.dumps({'mcpServers': S}), encoding='utf8')
     g.write_text(consignes, encoding='utf8')
-    return [exe, '-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--model', modele, '--effort', effort,
+    return [exe, '-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--model', modele, *(('--effort', effort) if effort else ()),
             '--append-system-prompt-file', str(g), '--tools', OUTILS, '--strict-mcp-config', '--mcp-config', str(f), '--permission-mode', 'default', '--permission-prompt-tool', 'stdio',
             '--settings', json.dumps(regles()), '--setting-sources', '', '--no-session-persistence', '--disable-slash-commands']
 

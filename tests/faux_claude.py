@@ -51,6 +51,12 @@ for ligne in sys.stdin:
     elif 'limite' in q1:
         dit({'type': 'result', 'is_error': True, 'result': 'You have hit your usage limit'})
         continue
+    elif 'modele absent' in q1:
+        dit({'type': 'result', 'is_error': True, 'result': "There's an issue with the selected model (x). It may not exist or you may not have access to it."})
+        continue
+    elif 'pense longtemps' in q1:
+        time.sleep(1)
+        texte('Voilà.')
     elif 'lentement' in q1:
         texte('Je commence.')
         time.sleep(1)

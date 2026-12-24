@@ -5,6 +5,7 @@ import re
 import time
 
 from claudia import config, projets
+from claudia.cerveau import modeles
 from claudia.config import tr
 from claudia.projets import plat
 
@@ -16,6 +17,9 @@ DUREE = rf'(?:{_N} {_U}(?: (?:et )?(demie?|quart|{_N[1:-1]})(?: (?:minutes?))?)?
 OUI = re.compile(r"(?:oui|ouais|ok|okay|d accord|vas y|go|c est bon|bien sur|tu peux|accorde|autorise|accepte|yes|yeah|yep|sure|go ahead|do it|allow|approve)(?: (?:oui|vas y|tu peux|c est bon|merci|claudia|please|do it|go ahead|sure))*")
 NON = re.compile(r"(?:non|nan|no|nope|surtout pas|pas question|refuse|annule|arrete|laisse tomber|deny|don t|do not|cancel|stop)(?: .{0,30})?")
 MODES = {'libre': 'libre', 'liberte': 'libre', 'free': 'libre', 'autonome': 'libre', 'demander': 'demander', 'demande': 'demander', 'permission': 'demander', 'ask': 'demander', 'lecture': 'lecture', 'lecture seule': 'lecture', 'read only': 'lecture'}
+NIVEAUX = {'court': 'low', 'faible': 'low', 'bas': 'low', 'low': 'low', 'moyen': 'medium', 'medium': 'medium', 'long': 'high', 'eleve': 'high', 'haut': 'high', 'high': 'high',
+           'tres long': 'xhigh', 'tres eleve': 'xhigh', 'tres haut': 'xhigh', 'extra': 'xhigh', 'xhigh': 'xhigh', 'x high': 'xhigh', 'extra high': 'xhigh', 'very high': 'xhigh', 'max': 'max', 'maximum': 'max', 'maximal': 'max'}
+_EFFORT = '|'.join(sorted(NIVEAUX, key=len, reverse=True))
 _POLI = re.compile(r'^(?:(?:est ce que )?tu peux |peux tu |s il te plait |alors |bon |euh |please |can you |could you )+|(?: s il te plait| stp| merci| please| thanks| maintenant| now)+$')
 
 
@@ -86,6 +90,24 @@ def reflexe(t, c):
         c.note_ajoute(m[1].strip())
         return tr("C'est noté.", 'Noted.')
 
+    # --- modele et effort
+    m = re.fullmatch(r"(?:passe|bascule|mets toi|change|utilise|prends|switch|use|go)(?: (?:sur|a|en|avec|vers|pour|to|with))?(?: le| the)?(?: modele| model)? (?P<n>(?:opus|sonnet|haiku|fable)(?: [a-z0-9]+){0,3}?)(?P<f> (?:pour|for) (?:les |the )?(?:background )?(?:taches|tasks)(?: de fond)?)?", p)
+    if m:
+        x = modeles.trouve(m['n'])
+        if not x:
+            return tr(f"Je n'ai pas trouvé {original(t, m['n'])} dans tes modèles.", f"I could not find {original(t, m['n'])} among your models.") if re.fullmatch(r'\w+(?: \d+)*', m['n']) else None
+        config.change(**{'modele_taches' if m['f'] else 'modele': x['valeur']})
+        c.reglages_changes()
+        return tr(f"Je passe sur {x['nom']}", f"Switching to {x['nom']}") + (tr(' pour les tâches de fond.', ' for background tasks.') if m['f'] else '.')
+    m = re.fullmatch(rf"(?:(?:passe|mets|regle|monte|baisse|set|switch|go)(?: en| to)? )?(?:l |le |the )?(?:(?:niveau d |mode )?effort|temps de reflexion)(?: level)?(?: a| au| en| sur| to)? (?P<n>{_EFFORT})|(?:(?:set|switch to|go to|use) )?(?P<e>{_EFFORT}) effort", p)
+    if m:
+        config.change(effort=NIVEAUX[m['n'] or m['e']])
+        c.reglages_changes()
+        return effort_en_clair()
+    if re.fullmatch(r"(?:quel modele(?: claude)?(?: (?:tu utilises|utilises tu|es tu|tu es))?|(?:tu utilises|tu es) quel modele|(?:which|what) model(?: are you(?: using)?| do you use)?)", p):
+        x = modeles.fiche_de(config.lis('modele'))
+        return tr("J'utilise ", 'I use ') + (x['nom'] if x else config.lis('modele')) + '. ' + effort_en_clair()
+
     # --- projets
     if re.fullmatch(r"(?:quel (?:est le )?projet(?: (?:actif|en cours))?|(?:sur )?quel projet(?: on est| es tu| sommes nous)?|which project(?: is (?:this|active))?|what project(?: is active)?)", p):
         a = projets.actif()
@@ -127,6 +149,12 @@ def reflexe(t, c):
         c.ouvre_dashboard()
         return ''
     return None
+
+
+def effort_en_clair():
+    x = modeles.effort(config.lis('modele'), config.lis('effort'))
+    return {None: tr("Ce modèle n'a pas de niveau d'effort.", 'This model has no effort level.'), 'low': tr('Effort court.', 'Low effort.'), 'medium': tr('Effort moyen.', 'Medium effort.'), 'high': tr('Effort long.', 'High effort.'),
+            'xhigh': tr('Effort très long.', 'Extra high effort.'), 'max': tr('Effort maximal : mes réponses seront bien plus lentes.', 'Maximum effort: my answers will be much slower.')}[x]
 
 
 def original(t, plate):

@@ -8,17 +8,20 @@ import time
 from pathlib import Path
 
 from claudia import config, projets
-from claudia.cerveau import claude, consignes, droits
+from claudia.cerveau import claude, consignes, droits, modeles
 from claudia.cerveau.decoupe import Decoupe
 from claudia.config import tr
 
+# L'effort eleve compte comme un outil : Claude peut reflechir longtemps sans rien ecrire.
 SILENCE_MAX, OUTIL_MAX = 90, 900   # secondes sans rien recevoir : pendant que Claude ecrit, pendant qu'un outil travaille
+PATIENCE = 5                       # sans un mot apres ce delai, Claudia dit qu'elle reflechit
 TOURS_MAX = 40                     # au-dela, une session neuve : une longue conversation ralentit et coute plus
 ESSAIS = (0, 3, 15, 60, 300)
 RAISONS = {
     'connexion': ("Je ne suis pas connectée à ton compte Claude. Lance « claude auth login » dans un terminal.", 'I am not signed in to your Claude account. Run "claude auth login" in a terminal.'),
     'limite': ("La limite d'usage de ton abonnement Claude est atteinte.", 'Your Claude plan has reached its usage limit.'),
     'absent': ("Claude Code n'est pas installé sur ce PC. Le dashboard explique comment faire.", 'Claude Code is not installed on this PC. The dashboard explains how.'),
+    'modele': ("Le modèle choisi n'est pas disponible. Prends-en un autre dans les réglages.", 'The chosen model is not available. Pick another one in the settings.'),
     'panne': ('Je n\'arrive pas à joindre Claude. Ta phrase est gardée dans la conversation.', 'I cannot reach Claude. Your sentence is kept in the conversation.'),
 }
 
@@ -80,7 +83,7 @@ class Ligne:
         exe = claude.programme()
         if not exe:
             raise FileNotFoundError('absent')
-        cmd = claude.commande(exe, consignes.consignes(dossier), config.lis('modele'), config.lis('effort'), 'conversation')
+        cmd = claude.commande(exe, consignes.consignes(dossier), config.lis('modele'), modeles.effort(config.lis('modele'), config.lis('effort')), 'conversation')
         return claude.Session(dossier, cmd, lambda o, d, r: self.c.droits.juge(o, d, dossier, 'conversation', r), self.log, self.c.droits.annule)
 
     def _ouvre(self):
@@ -90,10 +93,11 @@ class Ligne:
         if self.s:
             self.s.ferme()
             self.s = None
-        if time.time() < self.prochain:
-            return False
+        if g == self.signature and time.time() < self.prochain:
+            return False  # avec d'autres reglages, on retente tout de suite
+        self.signature = g
         try:
-            self.s, self.signature = self.fabrique(self.dossier()), g
+            self.s = self.fabrique(self.dossier())
             return True
         except Exception as e:
             self._tombe('absent' if 'absent' in str(e) else repr(e))
@@ -107,7 +111,7 @@ class Ligne:
         self.echecs += 1
         self.prochain = time.time() + ESSAIS[min(self.echecs, len(ESSAIS) - 1)]
         x = raison.lower()
-        self.raison = 'absent' if raison == 'absent' else 'connexion' if 'login' in x or 'authenticat' in x else 'limite' if 'limit' in x else 'panne'
+        self.raison = 'absent' if raison == 'absent' else 'connexion' if 'login' in x or 'authenticat' in x else 'modele' if 'selected model' in x or 'support this model' in x else 'limite' if 'limit' in x else 'panne'
         self.c.dit_etat()
 
     # --- questions
@@ -190,7 +194,7 @@ class Ligne:
                 raise RuntimeError('la session Claude s\'est arretee')
         s, act = self.s, Activite(self.c.base, self.c.bus, 'conversation', str(projets.actif() or ''))
         s.demande(self._message(genre, question), images)
-        outils = 0
+        outils, long = 0, config.lis('effort') in ('high', 'xhigh', 'max')
 
         def parle(phrases):
             nonlocal premier
@@ -202,10 +206,14 @@ class Ligne:
                     self.c.dire(x)
 
         while True:
+            occupe = travail or self.c.droits.en_attente('conversation')
+            patiente = genre == 'VOIX' and not dits and not occupe and n == self.numero
             try:
-                limite = OUTIL_MAX if travail or self.c.droits.en_attente('conversation') else SILENCE_MAX
-                quoi, x = s.file.get(timeout=limite)
+                quoi, x = s.file.get(timeout=PATIENCE if patiente else OUTIL_MAX if occupe or long else SILENCE_MAX)
             except queue.Empty:
+                if patiente:
+                    parle([tr('Je réfléchis.', 'Let me think.')])
+                    continue
                 raise TimeoutError('pas de reponse de Claude') from None
             if quoi == 'texte':
                 ecrit.append(x)
