@@ -67,6 +67,16 @@ class Pages(AvecServeur):
         with mock.patch.dict(os.environ, {'CLAUDIA_LANGUE': 'en'}):
             self.anglais()
 
+    def test_commande_plus_rapide_que_la_reponse(self):
+        "La fin d'une commande arrive avant la reponse au clic : le resultat reste affiche."
+        self.ouvre(f'http://127.0.0.1:{self.port}/?cle={self.s.cle}&vue=projets')
+        self.montre('Confier une tâche')
+        self.js('(f => { window.fetch = async (u, o) => { const r = await f(u, o); if (String(u).includes("/api/lancer")) { await new Promise(x => setTimeout(x, 2500)); window.rendue = 1 } return r } })(window.fetch)')
+        self.clique('tests')
+        attends(lambda: self.js('window.rendue'))
+        self.montre('1 test en échec sur 2.')
+        self.propre()
+
     def anglais(self):
         self.c.bus.dit('reglages', **{**config.tout(), 'langue': 'en'})
         self.montre('Settings')
