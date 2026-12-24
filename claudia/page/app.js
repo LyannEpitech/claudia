@@ -28,7 +28,8 @@ function cadre () {
     h('select', { 'aria-label': t('Permissions', 'Permissions'), title: t('Ce que Claudia peut faire sans demander', 'What Claudia may do without asking'), onchange: fait(e => regle('permission', e.target.value)) }, Object.entries(MODES()).map(([k, x]) => h('option', { value: k, selected: k === M.reglages.permission }, x))))
   document.title = (M.permissions.length ? '● ' : '') + `${NOMS()[vue] ?? ''} · Claudia`
 }
-const regle = async (k, v) => { M.reglages = await api('/api/reglages', { [k]: v }); cadre(); suivi.reglages?.() }
+let demandes = 0
+const regle = async (k, v) => { const n = ++demandes, r = await api('/api/reglages', { [k]: v }); if (n === demandes) { M.reglages = r; cadre(); suivi.reglages?.() } } // une reponse en retard n'efface pas un choix plus recent
 function va () {
   const [v, x = ''] = location.hash.slice(1).split('/')
   cible = x
@@ -226,12 +227,12 @@ function taches () {
     activite (a) { const x = details.get(Number(a.origine.match(/^tache (\d+)$/)?.[1])); if (x?.e.open) x.charge() },
     projets: () => P.replaceChildren(...M.projets.map(p => h('option', { value: p.chemin, selected: p.chemin === M.etat.projet?.chemin }, p.nom))),
     tache () {
-      L.replaceChildren(...[...M.taches.values()].map(x => h('article.carte', null, h('div.ligne', null, etatTache(x), h('span.petit.doux', null, `${nom(x.projet)} · ${quand(x.t)}${x.fin ? ' · ' + duree(x.fin - x.t) : ''}`), x.fin ? null : h('button.b.mal.droite', { onclick: fait(() => api('/api/tache/arreter', { id: x.id })) }, t('Arrêter', 'Stop'))),
+      L.replaceChildren(...[...M.taches.values()].map(x => h('article.carte', null, h('div.ligne', null, etatTache(x), h('span.petit.doux', null, `${nom(x.projet)} · ${quand(x.t)}${x.fin ? ' · ' + duree((x.avant || 0) + x.fin - (x.depart || x.t)) : ''}`), ['arretee', 'interrompue', 'echec'].includes(x.etat) ? h('button.b.droite', { onclick: fait(() => api('/api/tache/reprendre', { id: x.id })) }, t('Reprendre', 'Resume')) : null, x.fin ? null : h('button.b.mal.droite', { onclick: fait(() => api('/api/tache/arreter', { id: x.id })) }, t('Arrêter', 'Stop'))),
         h('p', null, x.consigne.length > 280 ? x.consigne.slice(0, 280) + '…' : x.consigne), detail(x), x.resultat ? h('details', { open: ouverts.has(x.id), ontoggle: e => e.target.open ? ouverts.add(x.id) : ouverts.delete(x.id) }, h('summary', null, h('b', null, t('Compte rendu', 'Report'))), h('div.dit.claudia', null, rendu(x.resultat))) : null)))
       if (!M.taches.size) L.append(vide(t('Aucune tâche. Confie-en une ci-dessus, ou dis « Claudia, fais-le en arrière-plan ».', 'No tasks. Hand one over above, or say "Claudia, do it in the background".')))
     }
   }
-  return page(t('Tâches de fond', 'Background tasks'), t('Claude travaille sur un projet pendant que tu fais autre chose. Une tâche par projet, trois en même temps.', 'Claude works on a project while you do something else. One task per project, three at a time.'),
+  return page(t('Tâches de fond', 'Background tasks'), t('Claude travaille sur un projet pendant que tu fais autre chose. Elle continue même si Claudia est fermée. Une tâche par projet, trois en même temps.', 'Claude works on a project while you do something else. It keeps going even if Claudia is closed. One task per project, three at a time.'),
     h('div.pile', null, h('section.carte.pile', null, zone, h('div.ligne', { style: 'flex-wrap:nowrap' }, P, h('button.b.fort', { onclick: fait(async () => { await api('/api/tache', { chemin: P.value, consigne: zone.value }); zone.value = '' }) }, t('Lancer', 'Start')))), L))
 }
 

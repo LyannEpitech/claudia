@@ -17,7 +17,7 @@ from claudia.config import tr
 from claudia.executions import Executions
 from claudia.rappels import Rappels
 from claudia.regard import PARLE_ECRAN, Regard
-from claudia.taches import Taches
+from claudia.taches import Taches, duree
 
 VOIX_ETATS = ('demarre', 'coupe', 'ecoute', 'enregistre', 'transcrit', 'parle')
 
@@ -38,6 +38,7 @@ class Coeur:
 
     def demarre(self):
         self.rappels.demarre()
+        self.taches.demarre()
         self.ligne.demarre()
         threading.Thread(target=self.regle_regard, daemon=True).start()
         threading.Thread(target=self.verifie_compte, daemon=True).start()
@@ -171,8 +172,7 @@ class Coeur:
             while time.time() < fin and calme < 8:
                 time.sleep(.25)
                 calme = 0 if self.ligne.occupe or self.etat()['etat'] == 'parle' else calme + 1
-            # un intermediaire qui se termine aussitot : la relance n'est plus notre enfant, et survit a notre arret
-            systeme.lance_detache(['-c', f"from claudia import systeme; systeme.lance_detache(['-m', 'claudia', 'relancer', *{L!r}])"], cwd=config.RACINE, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            systeme.lance_orphelin(['-m', 'claudia', 'relancer', *L], config.RACINE, config.chemin('relance.sortie.log'))
         threading.Thread(target=attend, daemon=True).start()
 
     def note_ajoute(self, texte):
@@ -187,6 +187,7 @@ class Coeur:
         "vue : une page, ou page/precision (« taches/12 », « aide/permissions »)."
         if self.bus.presents('page'):
             self.bus.dit('montre', _role='page', vue=vue)
+            systeme.lance_detache(['-c', 'from claudia.__main__ import fenetre; fenetre(devant=True)'], cwd=config.RACINE, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         else:
             systeme.lance_detache(['-m', 'claudia', 'ouvrir', *([vue] if vue else [])], cwd=config.RACINE)
 
@@ -231,7 +232,7 @@ class Coeur:
                 'notes': self.notes(), 'executions': [e.fiche() for e in self.executions.L.values()], 'taches': self.liste_taches(), 'mesures': self.mesures()}
 
     def liste_taches(self):
-        return [{**t, 'etape': (self.taches.L.get(t['id']) or {}).get('etape', '')} for t in self.base.lis('select * from taches order by id desc limit 100')]
+        return self.taches.liste()
 
     def mesures(self):
         P = sorted(p for p, _, _ in self.ligne.mesures if p is not None)
@@ -327,9 +328,9 @@ class Coeur:
 
     def o_taches(self, origine, id=None):
         if id is None:
-            return '\n'.join(f"{t['id']} | {Path(t['projet']).name} | {t['etat']}{' : ' + t['etape'] if t['etape'] else ''} | {time.strftime('%d/%m %H:%M', time.localtime(t['t']))}, {reflexes.en_mots((t['fin'] or time.time()) - t['t'])} | {t['consigne'][:120]}" for t in self.liste_taches()[:20]) or 'aucune tâche'
+            return '\n'.join(f"{t['id']} | {Path(t['projet']).name} | {t['etat']}{' : ' + t['etape'] if t['etape'] else ''} | {time.strftime('%d/%m %H:%M', time.localtime(t['t']))}, {reflexes.en_mots(duree(t))} | {t['consigne'][:120]}" for t in self.liste_taches()[:20]) or 'aucune tâche'
         t = self.taches.detail(int(id))
-        L = [f"tâche {t['id']} sur {Path(t['projet']).name} : {t['etat']}, commencée le {time.strftime('%d/%m à %H:%M', time.localtime(t['t']))}, durée {reflexes.en_mots((t['fin'] or time.time()) - t['t'])}", 'CONSIGNE\n' + t['consigne'][:4000]]
+        L = [f"tâche {t['id']} sur {Path(t['projet']).name} : {t['etat']}, commencée le {time.strftime('%d/%m à %H:%M', time.localtime(t['t']))}, durée {reflexes.en_mots(duree(t))}", 'CONSIGNE\n' + t['consigne'][:4000]]
         L += ['ATTEND UN ACCORD : ' + ' ; '.join(t['attend'])] if t['attend'] else []
         A = t['actions']
         L += [f"ACTIONS ({len(A)}{', les 60 dernières' if len(A) > 60 else ''})\n" + '\n'.join(f"{time.strftime('%H:%M:%S', time.localtime(a['t']))} {a['outil'].removeprefix('mcp__claudia__')} {a['resume'][:160]}{' [refusé]' if a['decision'] == 'refus' else ' [échec]' if a['ok'] == 0 else ' [en cours]' if a['ok'] is None and not t['fin'] else ''}" for a in A[-60:])] if A else []
@@ -342,6 +343,11 @@ class Coeur:
         if not self.taches.arrete(int(id)):
             raise ValueError(f'la tâche {id} ne tourne pas')
         return 'arrêtée ; ses fichiers déjà modifiés restent tels quels'
+
+    def o_tache_reprendre(self, origine, id, precision=''):
+        self._seule(origine)
+        self.taches.reprend(int(id), str(precision))
+        return 'reprise là où elle en était ; le résultat sera dit à la fin'
 
     def o_executions(self, origine):
         return '\n'.join(f"{e['id']} | {Path(e['projet']).name} | {e['nom']} | {time.strftime('%d/%m %H:%M', time.localtime(e['t']))} | {e['verdict'] or 'tourne'}" for e in self.base.lis('select id,t,projet,nom,verdict from executions order by id desc limit 20')) or 'rien n\'a été lancé'

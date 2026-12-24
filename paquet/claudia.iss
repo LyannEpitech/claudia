@@ -54,8 +54,11 @@ Type: filesandordirs; Name: "{app}\python"
 procedure Arrete;
 var R: Integer;
 begin
-  if FileExists(ExpandConstant('{app}\python\pythonw.exe')) then
+  if FileExists(ExpandConstant('{app}\python\pythonw.exe')) then begin
     Exec(ExpandConstant('{app}\python\pythonw.exe'), '-Ps -m claudia arreter', ExpandConstant('{app}\app'), SW_HIDE, ewWaitUntilTerminated, R);
+    { les taches de fond aussi, sinon leurs fichiers sont pris ; elles pourront reprendre }
+    Exec(ExpandConstant('{app}\python\pythonw.exe'), '-Ps -m claudia arreter tout', ExpandConstant('{app}\app'), SW_HIDE, ewWaitUntilTerminated, R);
+  end;
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;

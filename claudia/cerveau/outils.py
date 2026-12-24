@@ -22,7 +22,8 @@ outil('attendre', "Attend la fin d'une exécution et renvoie son verdict et sa s
 outil('arreter', 'Arrête une exécution.', ['id'], id={'type': 'integer'})
 outil('tache', "Confie un travail long à une session en arrière-plan, sur le projet actif ou un autre. La consigne doit se suffire à elle-même : objectif, fichiers, contraintes, ce qui prouve que c'est fini.", ['consigne'], consigne=T, projet=T)
 outil('taches', "Tâches de fond. Sans id : la liste, avec leur état. Avec id : tout le détail, même en cours : consigne, durée, chaque action et son résultat, ce qui attend un accord, compte rendu.", id=E)
-outil('tache_arreter', 'Arrête une tâche de fond.', ['id'], id=E)
+outil('tache_arreter', 'Arrête une tâche de fond. Elle pourra reprendre.', ['id'], id=E)
+outil('tache_reprendre', "Reprend une tâche arrêtée, interrompue ou en échec là où elle en était, avec sa mémoire. precision : ce que la personne ajoute.", ['id'], id=E, precision=T)
 outil('executions', "Dernières commandes lancées, avec leur numéro et leur verdict. « attendre » donne la sortie d'un numéro, même finie.")
 outil('commande_projet', "Garde pour un projet une commande que « lancer » connaîtra ensuite ; commande vide : la retire.", ['nom'], nom=T, commande=T, projet=T)
 outil('noter', 'Ajoute une note ; avec id, change son texte, la coche (fait) ou la supprime (enlever).', texte=T, id=E, fait=B, enlever=B)
@@ -58,7 +59,7 @@ outil('montrer', "Ouvre une page du dashboard. precision : numéro d'une tâche 
 def appelle(nom, a):
     r = client.demande('/api/outil', {'nom': nom, 'a': a, 'origine': os.environ.get('CLAUDIA_ORIGINE', 'conversation')}, 300)
     if r is None:
-        raise OSError('le cœur de Claudia ne répond pas')
+        raise OSError("l'application Claudia est fermée, ses outils ne répondent pas. Une tâche de fond continue sans eux, avec les autres outils")
     if 'erreur' in r:
         raise ValueError(r['erreur'])
     return r['r']

@@ -5,6 +5,8 @@ import re
 import threading
 import time
 
+from pathlib import Path
+
 from claudia import config, extensions, projets
 from claudia.cerveau import modeles
 from claudia.config import tr
@@ -152,7 +154,15 @@ def reflexe(t, c):
     # --- taches de fond
     if re.fullmatch(r"(?:arrete|annule|stoppe|stop|cancel)(?: la| ta| the| your)? (?:tache(?: de fond)?|background task|task)", p) and len(c.taches.L) == 1:
         c.taches.arrete(next(iter(c.taches.L)))
-        return tr("J'arrête la tâche. Les fichiers déjà modifiés restent.", 'Stopping the task. Files already changed stay as they are.')
+        return tr("J'arrête la tâche. Les fichiers déjà modifiés restent, et tu peux la reprendre plus tard.", 'Stopping the task. Files already changed stay as they are, and you can resume it later.')
+    if re.fullmatch(r"(?:reprends?|reprendre|continue|resume)(?: la| ta| the| your)? (?:derniere |last )?(?:tache(?: de fond)?|background task|task)(?: coupee| arretee| interrompue)?", p):
+        x = c.taches.reprenable()
+        if x:
+            try:
+                c.taches.reprend(x['id'])
+            except ValueError as e:
+                return str(e)
+            return tr(f"Je reprends la tâche sur {Path(x['projet']).name}.", f"Resuming the task on {Path(x['projet']).name}.")
     if re.fullmatch(r"(?:ouvr(?:e|ir)|affiche|montre|open|show)(?: moi| me)?(?: l| la| ton| the| your)? (?:aide|documentation|doc|manuel|help|manual)", p):
         c.ouvre_dashboard('aide')
         return ''

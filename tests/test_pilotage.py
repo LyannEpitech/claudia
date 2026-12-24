@@ -53,7 +53,8 @@ class Ordres(AvecCoeur):
         self.addCleanup(config.change, permission='libre', eveil=False, regard=False)
         self.c.regle_regard = self.c.arrete_tout = lambda: True
         self.c.executions.lance = lambda p, n, voix=False: mock.Mock(nom=n)
-        self.c.taches.arrete = lambda i: True
+        self.c.taches.arrete = self.c.taches.reprend = lambda i: True
+        self.c.taches.reprenable = lambda: {'id': 1, 'projet': str(self.p)}
         for l, x in (('fr', 'boutique'), ('en', 'boutique')):
             with mock.patch.dict(os.environ, {'CLAUDIA_LANGUE': l}):
                 p = next(y for _, t, y in manuel.parties() if t in ('Ordres immédiats', 'Immediate commands'))

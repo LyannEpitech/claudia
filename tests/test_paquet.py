@@ -21,9 +21,23 @@ class Paquet(unittest.TestCase):
     def test_fichiers_attendus(self):
         "Le chargement de construire.py choisit le systeme courant et une empreinte complete."
         m = module('construire')
-        self.assertRegex(m.EMPREINTE, r'^[0-9a-f]{64}$')
+        for e in (m.EMPREINTE, m.EMPREINTE_WEBVIEW2):
+            self.assertRegex(e, r'^[0-9a-f]{64}$')
         for n in ('claudia.iss', 'claudia.ico', 'notes.md', 'essai.sh', 'essai.ps1'):
             self.assertTrue((config.RACINE / 'paquet' / n).is_file(), n)
+
+
+class Ouvrir(unittest.TestCase):
+    def test_navigateur_en_secours_seulement(self):
+        from unittest import mock
+        from claudia import __main__ as m
+        for possible in (True, False):
+            with mock.patch.object(m.client, 'demande', return_value={}), mock.patch.object(m, 'fenetre', return_value=possible) as f, mock.patch.object(m, 'dans_navigateur') as n:
+                m.ouvrir('taches/12')
+                f.assert_called_once_with('taches/12')
+                self.assertEqual(n.called, not possible)
+                with self.assertRaises(SystemExit):
+                    m.ouvrir('taches&cle=1')
 
 
 if __name__ == '__main__':

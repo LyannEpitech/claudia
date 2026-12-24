@@ -47,7 +47,8 @@ Chaque téléchargement est annoncé avec sa taille et attend un oui : biblioth�
 | `claudia parler` | commence ou finit d'écouter, à lier à un raccourci clavier du bureau |
 | `claudia demander "…"` | pose une question depuis le terminal |
 | `claudia diagnostic` | dit ce qui est prêt et ce qui manque |
-| `claudia arreter` | arrête tout |
+| `claudia arreter` | arrête l'app ; les tâches de fond continuent |
+| `claudia arreter tout` | les coupe aussi, elles pourront reprendre |
 
 Chaque commande a aussi un nom anglais (`start`, `open`, `talk`, `ask`, `doctor`, `stop`). Depuis les sources sous Windows : `.venv\Scripts\python -m claudia …`.
 
@@ -127,7 +128,7 @@ Sur un portable Intel Core Ultra 7 255U, sans carte graphique, décembre 2026 :
 ```
 micro ─► voix (Whisper, Piper) ─┐                    ┌─► Claude Code ─► outils de Claudia
 dashboard ──────────────────────┼─► cœur (127.0.0.1) ┼─► commandes des projets
-bulle à l'écran ────────────────┘                    └─► tâches de fond, rappels, SQLite
+bulle à l'écran ────────────────┘                    └─► rappels, SQLite ◄─► tâches de fond (un programme chacune)
 ```
 
 | Fichier | Rôle |
@@ -135,8 +136,9 @@ bulle à l'écran ────────────────┘           
 | `claudia/coeur.py`, `serveur.py` | relie tout ; serveur local et sa protection |
 | `claudia/reflexes.py` | ordres immédiats |
 | `claudia/cerveau/` | session Claude, permissions, consignes, outils |
-| `claudia/projets.py`, `executions.py`, `taches.py` | projets, commandes, travail de fond |
-| `claudia/voix/`, `affichage/` | micro, transcription, voix ; bulle, dessins, capture de l'écran |
+| `claudia/projets.py`, `executions.py` | projets, commandes |
+| `claudia/taches.py`, `travail.py` | tâches de fond : suivi par le cœur, et programme séparé de chacune, reliés par la base SQLite |
+| `claudia/voix/`, `affichage/` | micro, transcription, voix ; fenêtre du dashboard (WebKitGTK ou WebView2), bulle, dessins, capture de l'écran |
 | `claudia/manuel/` | documentation, lue par la page Aide et par Claudia |
 | `claudia/regard.py` | ce que Claudia voit, et où elle dessine |
 | `claudia/page/` | dashboard, sans étape de construction |

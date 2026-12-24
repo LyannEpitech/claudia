@@ -159,6 +159,12 @@ class Pages(AvecServeur):
         self.montre('refusé')
         self.montre('Compte rendu')
         self.assertTrue(self.js('[...document.querySelectorAll("details")].some(d => d.open)'))  # reste ouvert
+        self.c.taches.lance('raconte sans fin', self.p)
+        attends(lambda: self.c.taches.detail(2)['dit'])
+        self.clique('Arrêter')
+        attends(lambda: not self.c.taches.L)
+        self.clique('Reprendre')
+        attends(lambda: self.js('document.body.textContent.includes("Reprise avec mémoire")'))
         self.propre()
 
     def test_telecharger(self):

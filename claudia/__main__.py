@@ -1,12 +1,13 @@
 """La commande « claudia ». Chaque action a un nom francais et un nom anglais."""
 import argparse
 import os
+import re
 import shutil
 import subprocess
 import sys
 import time
 
-from claudia import __version__, client, config, installation, services, systeme
+from claudia import __version__, client, config, installation, services, systeme, taches
 from claudia.config import tr
 
 ANGLAIS = {'start': 'demarrer', 'stop': 'arreter', 'status': 'etat', 'open': 'ouvrir', 'ask': 'demander', 'say': 'dire', 'talk': 'parler', 'install': 'installer', 'doctor': 'diagnostic', 'shortcut': 'raccourci', 'restart': 'relancer'}
@@ -22,27 +23,46 @@ def navigateur():
                 return p
 
 
-def fenetre(url):
-    "Sous Linux, la fenetre WebKit du bureau. Renvoie False si elle n'est pas possible ici."
-    c = ['/usr/bin/python3', '-Es', str(config.RACINE / 'claudia' / 'affichage' / 'fenetre.py')]
+def fenetre(page='', devant=False):
+    """Ouvre la fenetre de Claudia, ou ramene celle qui est ouverte. devant : ramene seulement. Renvoie False si elle n'est pas possible ici."""
     muet = {'stdin': subprocess.DEVNULL, 'stdout': subprocess.DEVNULL, 'stderr': subprocess.DEVNULL}
-    if systeme.WINDOWS or not os.path.exists(c[0]) or subprocess.run([*c, '--essai'], **muet).returncode:
+    if systeme.WINDOWS:
+        from claudia.affichage import fenetre_windows
+        if not fenetre_windows.possible():
+            return False
+        if not fenetre_windows.devant(page) and not devant:
+            systeme.lance_detache(['-m', 'claudia.affichage.fenetre_windows', page], cwd=config.RACINE, **muet)
+        return True
+    c = ['/usr/bin/python3', '-Es', str(config.RACINE / 'claudia' / 'affichage' / 'fenetre.py')]
+    env = {**os.environ, 'CLAUDIA_INFOS': config.chemin('app.json')}
+    if not os.path.exists(c[0]) or subprocess.run([*c, '--essai'], env=env, **muet).returncode:
         return False
-    subprocess.Popen(c, env={**os.environ, 'CLAUDIA_URL': url}, start_new_session=True, **muet)
-    return True
+    p = subprocess.Popen([*c, *(['--devant'] if devant else []), *([page] if page else [])], env=env, start_new_session=True, **muet)
+    try:
+        return p.wait(1.5) == 0  # deja ouverte : l'autre a pris le relais
+    except subprocess.TimeoutExpired:
+        return True
+
+
+def dans_navigateur(page=''):
+    "En secours : un navigateur de type Chrome sans onglets, sinon celui de la personne."
+    i = client.infos()
+    url = f"http://127.0.0.1:{i['port']}/?cle={i['cle']}&vue={page}"
+    p = navigateur()
+    if p:
+        subprocess.Popen([p, f'--app={url}', '--window-size=1320,860'], **({} if systeme.WINDOWS else {'start_new_session': True}), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    else:
+        import webbrowser
+        webbrowser.open(url)
 
 
 def ouvrir(vue=''):
     if client.demande('/api/etat', delai=5) is None and services.demarrer(muet=True):
         dit(tr(f'Claudia ne démarre pas, voir {services.journal("coeur")}', f'Claudia does not start, see {services.journal("coeur")}'), 1)
-    i = client.infos()
-    url = f"http://127.0.0.1:{i['port']}/?cle={i['cle']}&vue={vue}"
-    p = navigateur()
-    if p:
-        subprocess.Popen([p, f'--app={url}', '--window-size=1320,860'], **({} if systeme.WINDOWS else {'start_new_session': True}), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    elif not fenetre(url):
-        import webbrowser
-        webbrowser.open(url)
+    if not re.fullmatch(r'[a-z0-9]*(/[a-z0-9]*)?', vue):
+        dit(tr('Page inconnue.', 'Unknown page.'), 1)
+    if not fenetre(vue):
+        dans_navigateur(vue)
 
 
 def dit(x, code=0):
@@ -106,14 +126,16 @@ def main(a=None):
     p = argparse.ArgumentParser(prog='claudia', description=tr('Assistante vocale, orientée code.', 'Voice assistant for people who code.'), formatter_class=argparse.RawDescriptionHelpFormatter, epilog=tr(
         '''actions :
   demarrer [service]   lance coeur, voix et bulle      ouvrir [page]   ouvre le dashboard
-  arreter [service]    arrete tout                     etat            ce qui tourne
+  arreter [service]    arrete l'app                    etat            ce qui tourne
+  arreter tout         coupe aussi les taches de fond, qui pourront reprendre
   demander "…"         pose une question               dire "…"        fait parler Claudia
   parler               commence ou finit d'ecouter (a lier a un raccourci clavier du bureau)
   installer [etape]    telecharge voix et transcription, avec ton accord
   diagnostic           ce qui est pret, ce qui manque  raccourci       ajoute Claudia au menu''',
         '''actions:
   start [service]      run core, voice and bubble      open [page]     open the dashboard
-  stop [service]       stop everything                 status          what is running
+  stop [service]       stop the app                    status          what is running
+  stop all             also cut background tasks, which can be resumed
   ask "…"              ask a question                  say "…"         make Claudia speak
   talk                 start or finish listening (bind it to a desktop shortcut)
   install [step]       download voice and transcription, with your consent
@@ -123,12 +145,24 @@ def main(a=None):
     p.add_argument('--version', action='version', version=__version__)
     x = p.parse_args(a)
     n, r = ANGLAIS.get(x.action, x.action), x.reste
+    if n == 'arreter' and r in (['tout'], ['all']):
+        services.arreter()
+        k = taches.coupe_tout()
+        if systeme.WINDOWS:
+            from claudia.affichage import fenetre_windows
+            fenetre_windows.ferme()
+        return print(tr(f'{k} tâche(s) de fond coupée(s), à reprendre quand tu veux.', f'{k} background task(s) cut, resume them whenever you like.')) if k else None
     if n in ('demarrer', 'arreter', 'relancer') and set(r) - set(services.SERVICES):
         p.error(' '.join(services.SERVICES))
     if n == 'demarrer':
         raise SystemExit(1 if services.demarrer(r) else 0)
     elif n == 'arreter':
         services.arreter(r)
+        if not r or 'coeur' in r:
+            b, L = taches.en_cours()
+            b.ferme()
+            if L:
+                print(tr(f'{len(L)} tâche(s) de fond continue(nt). « claudia arreter tout » les coupe aussi.', f'{len(L)} background task(s) still running. "claudia stop all" cuts them too.'))
     elif n == 'relancer':
         services.arreter(r)
         services.demarrer(r)

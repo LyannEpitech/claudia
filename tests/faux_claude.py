@@ -46,7 +46,14 @@ for ligne in sys.stdin:
     if isinstance(q, list):
         images, q = sum(b['type'] == 'image' for b in q), q[-1]['text']
     q1, erreur = q.split('\n')[0], False
-    if 'supprime' in q1:
+    if 'coupée en route' in q:
+        if '--resume' in sys.argv and 'oublie' in sys.argv:
+            sys.exit(1)
+        texte(('Reprise avec mémoire. ' if '--resume' in sys.argv else 'Reprise sans mémoire. ') + q.replace('\n', ' / '))
+    elif 'sans fin' in q1:
+        texte('Je commence.')
+        time.sleep(120)
+    elif 'supprime' in q1:
         r = outil('Bash', {'command': 'rm -r vieux'})
         texte('Rien.' if r is None else "C'est supprimé." if r['behavior'] == 'allow' else "D'accord, je ne touche à rien.")
     elif 'modifie' in q1:

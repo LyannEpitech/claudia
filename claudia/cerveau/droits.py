@@ -206,6 +206,9 @@ class Droits:
         if a == 'non':
             repond(False, tr("Ce sont les fichiers privés de Claudia : accès refusé.", "These are Claudia's private files: access denied.") if interdit(outil, d, dossier) else tr('Mode lecture seule : la personne ne veut aucune modification. Dis ce que tu aurais fait.', 'Read-only mode: the person wants no change. Say what you would have done.'), 'refus')
             return None
+        return self.pose(outil, d, dossier, origine, repond, grave)
+
+    def pose(self, outil, d, dossier, origine, repond, grave=None):
         with self.verrou:
             i = next(self.n)
             q = {'id': i, 't': time.time(), 'outil': outil, 'resume': resume(outil, d), 'detail': allege(d), 'danger': grave, 'phrase': phrase(outil, d, grave), 'but': but(outil, d), 'origine': origine, 'dossier': Path(dossier).name}

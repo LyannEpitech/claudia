@@ -17,8 +17,24 @@ Verifie 'version' ((& $cmd --version) -eq $V)
 & $cmd installer voix; Verifie 'voix telechargee' ($LASTEXITCODE -eq 0)
 & $py -Ps -c "import os, faster_whisper; from claudia.voix.service import Parleur; Parleur()._piper()('Bonjour.', 'essai.wav'); assert os.path.getsize('essai.wav') > 10000"
 Verifie 'la voix parle' ($LASTEXITCODE -eq 0)
+# L'app s'ouvre dans sa propre fenetre, le dashboard s'y connecte, et la rouvrir n'en ajoute pas
+function Fenetres { @(Get-CimInstance Win32_Process -Filter "Name='pythonw.exe'" | Where-Object { $_.CommandLine -like '*fenetre_windows*' }).Count }
+& $py -Ps -c "from claudia.affichage import fenetre_windows as f; assert f.possible()"
+Verifie 'WebView2 disponible' ($LASTEXITCODE -eq 0)
+& $cmd ouvrir; Verifie 'ouverture' ($LASTEXITCODE -eq 0)
+$titre = "import ctypes; from claudia.affichage import fenetre_windows as f; h = f.u.FindWindowW(f.CLASSE, None); b = ctypes.create_unicode_buffer(200); f.u.GetWindowTextW(ctypes.c_void_p(h), b, 200); print(ascii(b.value))"
+for ($i = 0; $i -lt 60; $i++) { $x = & $py -Ps -c $titre; if ($x -like '*Accueil*') { break }; Start-Sleep -Milliseconds 500 }
+Get-Content "$env:LOCALAPPDATA\Claudia\fenetre.log" -ErrorAction SilentlyContinue
+Verifie "le dashboard est dans la fenetre : $x" ($x -like '*Accueil*')
+& $cmd ouvrir aide; Start-Sleep 4
+$x = & $py -Ps -c $titre; Verifie "la rouvrir change de page : $x" ($x -like '*Aide*')
+Verifie 'une seule fenetre' ((Fenetres) -eq 1)
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+$b = New-Object Drawing.Bitmap ([Windows.Forms.Screen]::PrimaryScreen.Bounds.Width), ([Windows.Forms.Screen]::PrimaryScreen.Bounds.Height)
+[Drawing.Graphics]::FromImage($b).CopyFromScreen(0, 0, 0, 0, $b.Size); $b.Save("$PSScriptRoot\..\fenetre-windows.png")
 Pop-Location
 Installe   # par-dessus, pendant qu'elle tourne : une mise a jour
+Verifie 'fenetre fermee par la mise a jour' ((Fenetres) -eq 0)
 Verifie 'mise a jour' ((& $cmd --version) -eq $V)
 & $cmd demarrer coeur; Verifie 'redemarrage' ($LASTEXITCODE -eq 0)
 $p = Start-Process "$app\unins000.exe" '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait -PassThru

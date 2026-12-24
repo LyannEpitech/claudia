@@ -39,7 +39,7 @@ class AvecCoeur(unittest.TestCase):
         self.git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'Premier')
         config.change(**{k: v for k, (v, _) in config.CHOIX.items()} | {'racines': [str(self.p.parent)], 'projet': str(self.p)})
         projets.liste(True)
-        self.c = c = Coeur(':memory:', lambda d: self.session(d, 'conversation'), self.session)
+        self.c = c = Coeur(':memory:', lambda d: self.session(d, 'conversation'), self.session_tache)
         c.regard.sans_question = lambda: False  # aucun test ne regarde le vrai ecran
         c.notifie = c.ouvre_dashboard = lambda *a: None
         self.dits, vrai = [], c.dire
@@ -54,6 +54,9 @@ class AvecCoeur(unittest.TestCase):
 
     def session(self, dossier, origine):
         return claude.Session(dossier, [sys.executable, FAUX], lambda o, d, r: self.c.droits.juge(o, d, dossier, origine, r), self.c.log, self.c.droits.annule)
+
+    def session_tache(self, x, reprise, juge, annule, journal):
+        return claude.Session(x['projet'], [sys.executable, FAUX, *(('--resume', x['session']) if reprise else ())], juge, journal, annule)
 
     def repos(self):
         time.sleep(.05)

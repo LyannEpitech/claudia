@@ -1,4 +1,5 @@
 """Ce qui change entre Windows et Linux, hors son et dessin : processus, presse-papiers, bips, ouvertures, capture, dossiers. Bibliotheque standard seulement."""
+import json
 import os
 import shutil
 import signal
@@ -23,6 +24,16 @@ def lance_detache(arguments, **k):
     if WINDOWS:
         return subprocess.Popen([str(Path(sys.executable).with_name('pythonw.exe')), *arguments], creationflags=subprocess.CREATE_NEW_PROCESS_GROUP, **k)
     return subprocess.Popen([sys.executable, *arguments], start_new_session=True, **k)
+
+
+def lance_orphelin(arguments, dossier, sortie):
+    """Lance un programme qui n'est l'enfant de personne : tue() sur nous ne l'atteint pas. Un intermediaire le lance, puis se termine."""
+    code = ("import json, subprocess, sys; from claudia import systeme\n"
+            "with open(sys.argv[2], 'a') as f: systeme.lance_detache(json.loads(sys.argv[1]), stdin=subprocess.DEVNULL, stdout=f, stderr=f)")
+    try:
+        return not subprocess.run([python(), '-c', code, json.dumps(arguments), str(sortie)], cwd=dossier, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=SANS_FENETRE, timeout=30).returncode
+    except (OSError, subprocess.TimeoutExpired):
+        return False
 
 
 # --- processus

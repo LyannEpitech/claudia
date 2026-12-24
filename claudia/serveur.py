@@ -178,6 +178,7 @@ POSTS = {
     '/api/lancer': lambda c, d: c.executions.lance(_connu(d['chemin']), str(d['nom'])).fiche(),
     '/api/arreter': lambda c, d: {'fait': c.executions.arrete(int(d['id']))},
     '/api/tache': lambda c, d: {'id': c.taches.lance(str(d['consigne'])[:20000], _connu(d['chemin']))},
+    '/api/tache/reprendre': lambda c, d: {'id': c.taches.reprend(int(d['id']), str(d.get('precision', '')))},
     '/api/tache/arreter': lambda c, d: {'fait': c.taches.arrete(int(d['id']))},
     '/api/note': _note,
     '/api/rappel': _rappel,
