@@ -20,7 +20,7 @@ sudo apt-get install -y -q xvfb dbus-x11 xdotool imagemagick xterm >/dev/null
 cat > fenetre.sh <<'FIN'
 set -euxo pipefail
 F='^/usr/bin/python3 -Es /opt/claudia/app/'
-claudia ouvrir
+claudia arreter; claudia ouvrir   # le coeur doit connaitre cet ecran
 port=$(/opt/claudia/python/bin/python3 -Ps -c "from claudia import client; print(client.infos()['port'])")
 ok=; for _ in $(seq 60); do
   if ss -tnp state established "dport = :$port" | grep -qi webkit; then ok=1; break; fi; sleep .5
@@ -40,7 +40,8 @@ from claudia import client
 r = client.demande('/api/diagnostic', delai=60)['L']; assert r[0]['ok'] and not r[1]['ok'], r
 assert client.demande('/api/connexion', {})['terminal']"
 ok=; for _ in $(seq 40); do pgrep -f 'claude auth login' >/dev/null && { ok=1; break; }; sleep .5; done; [ -n "$ok" ]
-sleep 4; import -window root "$DIST/../connexion-linux.png"; pkill -f 'claude auth login' || true
+sleep 4; import -window root "$DIST/../connexion-linux.png"
+xdotool search --onlyvisible --class xterm; pkill -f 'claude auth login'   # la fenetre est restee ouverte
 FIN
 DIST=$D dbus-run-session xvfb-run -a -s '-screen 0 1400x900x24' bash fenetre.sh
 sudo apt-get remove -y claudia-assistante

@@ -45,6 +45,7 @@ Verifie 'compte a connecter' ($LASTEXITCODE -eq 0)
 $l = for ($i = 0; $i -lt 40; $i++) { $q = Get-CimInstance Win32_Process -Filter "Name='claude.exe'" | Where-Object { $_.CommandLine -like '*auth*login*' }; if ($q) { $q; break }; Start-Sleep -Milliseconds 500 }
 Verifie 'le terminal de connexion est ouvert' ($null -ne $l)
 Start-Sleep 5; Photo 'connexion-windows.png'
+Verifie 'il reste ouvert' ($null -ne (Get-Process -Id @($l)[0].ProcessId -ErrorAction SilentlyContinue))
 $l | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 Pop-Location
 Installe   # par-dessus, pendant qu'elle tourne : une mise a jour

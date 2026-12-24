@@ -33,7 +33,9 @@ def installe_claude():
         f = Path(d) / n
         f.write_bytes(urllib.request.urlopen(r, timeout=60).read())
         c = ['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', str(f)] if systeme.WINDOWS else ['bash', str(f)]
-        raise SystemExit(subprocess.run(c, stdin=subprocess.DEVNULL, env=claude.environnement()).returncode)
+        # Lancee depuis PowerShell 7, Claudia herite de ses modules, que l'ancien PowerShell ne sait pas charger
+        env = {k: v for k, v in claude.environnement().items() if k.upper() != 'PSMODULEPATH'}
+        raise SystemExit(subprocess.run(c, stdin=subprocess.DEVNULL, env=env).returncode)
 
 
 def _git():

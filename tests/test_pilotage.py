@@ -1,11 +1,12 @@
 import tests  # noqa: F401
 import os
 import re
+import tempfile
 import time
 import unittest
 from unittest import mock
 
-from claudia import __main__ as commandes, config, installation, manuel, reflexes
+from claudia import __main__ as commandes, config, installation, manuel, reflexes, systeme
 from claudia.bus import Bus
 from claudia.cerveau import consignes, droits, outils
 from tests.outils import AvecCoeur, attends
@@ -205,6 +206,23 @@ class Pilotage(AvecCoeur):
         self.assertNotIn('tout va bien', x)
         with self.assertRaises(ValueError):  # ce coeur n'a pas ete lance par « claudia demarrer »
             self.o('service', nom='tout', action='relancer')
+
+    @unittest.skipIf(systeme.WINDOWS, 'terminaux de Linux')
+    def test_terminal_qui_ne_s_ouvre_pas(self):
+        "Un terminal qui meurt aussitot ne compte pas : le suivant est essaye, puis la page donne la commande."
+        with tempfile.TemporaryDirectory() as d:
+            def pose(n, corps):
+                p = os.path.join(d, n)
+                with open(p, 'w') as f:
+                    f.write('#!/bin/sh\n' + corps)
+                os.chmod(p, 0o755)
+            with mock.patch.object(systeme.shutil, 'which', lambda x: os.path.join(d, x) if os.path.exists(os.path.join(d, x)) else None):
+                env = {**os.environ, 'PATH': d + os.pathsep + os.environ['PATH']}
+                with mock.patch.dict(os.environ, env):
+                    pose('konsole', 'exit 1')
+                    self.assertFalse(systeme.terminal(['true'], env, 'fin'))
+                    pose('xterm', 'exec sleep 2')
+                    self.assertTrue(systeme.terminal(['true'], env, 'fin'))
 
     def test_installe_a_la_suite(self):
         "Une etape demandee pendant un telechargement attend son tour ; un echec n'arrete pas les autres."

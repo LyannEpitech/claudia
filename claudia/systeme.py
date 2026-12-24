@@ -6,6 +6,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import wave
 from pathlib import Path
@@ -104,14 +105,19 @@ def tue(pid):
 
 # --- terminal
 def terminal(commande, env, fin):
-    "Ouvre un terminal visible sur cette commande. Il se ferme si elle reussit ; sinon il reste, avec le texte fin. Renvoie False si aucun terminal n'est connu ici."
+    "Ouvre un terminal visible sur cette commande. Il se ferme si elle reussit ; sinon il reste, avec le texte fin. Renvoie False si aucun terminal ne s'ouvre ici."
     if WINDOWS:
         subprocess.Popen('cmd /d /s /c "' + subprocess.list2cmdline(commande) + ' || pause"', creationflags=0x10, env=env)  # une nouvelle console
         return True
     c = ['sh', '-c', '"$@" || { printf "\\n%s" "$0"; read -r _; }', fin, *commande]
     for t, *option in (('ptyxis', '--standalone', '--'), ('gnome-terminal', '--'), ('kgx', '--'), ('konsole', '-e'), ('xfce4-terminal', '-x'), ('tilix', '-e'), ('mate-terminal', '-x'), ('kitty',), ('alacritty', '-e'), ('foot',), ('wezterm', 'start', '--'), ('x-terminal-emulator', '-e'), ('xterm', '-e')):
         if shutil.which(t):
-            subprocess.Popen([t, *option, *c], env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+            p = subprocess.Popen([t, *option, *c], env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+            try:
+                if p.wait(1.5):  # pas d'ecran, option refusee : au suivant
+                    continue
+            except subprocess.TimeoutExpired:
+                threading.Thread(target=p.wait, daemon=True).start()
             return True
     return False
 
