@@ -26,7 +26,7 @@ def attends(f, delai=15, etat=lambda: ''):
 
 class AvecCoeur(unittest.TestCase):
     def setUp(self):
-        if str(config.DONNEES) != tests.D:  # « claudia » importe avant « tests » : les reglages de la personne seraient ecrases
+        if config.DONNEES != Path(tests.D).resolve():  # « claudia » importe avant « tests » : les reglages de la personne seraient ecrases
             raise RuntimeError('importer « tests » avant « claudia » : ces essais viseraient les vraies données')
         self.t = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(self.t.cleanup)
