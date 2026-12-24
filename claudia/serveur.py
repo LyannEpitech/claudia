@@ -3,6 +3,7 @@
 Protection : une cle tiree au hasard, gardee dans donnees/app.json (lisible par la personne seule), ouvre la page une fois puis devient un temoin
 illisible par les scripts. Toute demande venue d'un autre site, d'un autre nom d'hote ou sans la cle est refusee."""
 import gzip
+import hashlib
 import hmac
 import json
 import mimetypes
@@ -44,6 +45,11 @@ def _images(L):
             raise ValueError('image')
         R.append((i['type'], i['b64']))
     return R
+
+
+def _page():
+    "Version des fichiers du dashboard : une page restee ouverte pendant une mise a jour se recharge."
+    return hashlib.sha256(b''.join(p.name.encode() + p.read_bytes() for p in sorted(PAGE.iterdir()) if p.is_file())).hexdigest()[:16]
 
 
 def _reglages(c, d):
@@ -146,7 +152,7 @@ def _extension(c, d):
 
 
 GETS = {
-    '/api/tout': lambda c, q: c.tout(),
+    '/api/tout': lambda c, q: {**c.tout(), 'page': _page()},
     '/api/etat': lambda c, q: c.etat(),
     '/api/echanges': lambda c, q: {'L': c.echanges(60, int(q['avant']))},
     '/api/projets': lambda c, q: {'L': projets.fiches(), 'racines': [str(r) for r in config.racines()]},

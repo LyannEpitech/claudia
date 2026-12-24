@@ -5,7 +5,8 @@ const $ = s => document.querySelector(s)
 const M = { echanges: [], permissions: [], rappels: [], notes: [], executions: new Map(), taches: new Map(), projets: [], etat: {}, reglages: {}, vif: '', outils: [], images: [] }
 const VUES = { accueil, projets, taches, agenda, activite, extensions, reglages }
 const NOMS = () => ({ accueil: t('Accueil', 'Home'), projets: t('Projets', 'Projects'), taches: t('Tâches', 'Tasks'), agenda: t('Agenda', 'Planner'), activite: t('Activité', 'Activity'), extensions: t('Extensions', 'Extensions'), reglages: t('Réglages', 'Settings') })
-let vue = '', suivi = {}, choisi = null, brouillon = ''
+let vue = '', suivi = {}, choisi = null, brouillon = sessionStorage.getItem('brouillon') ?? ''
+sessionStorage.removeItem('brouillon')
 const ligneOnde = onde()
 
 const ETATS = () => ({ coupe: t('Micro fermé', 'Microphone off'), demarre: t('La voix se prépare…', 'Voice is starting…'), ecoute: t('Dis « Claudia »', 'Say "Claudia"'), enregistre: t("Je t'écoute", 'Listening'), transcrit: t('Je comprends…', 'Got it…'), reflechit: t('Je travaille…', 'Working…'), parle: t('Je parle', 'Speaking'), attend: t("J'attends ton accord", 'Waiting for your OK') })
@@ -333,6 +334,10 @@ const RECUS = {
 }
 async function charge () {
   const d = await api('/api/tout')
+  if (M.page && M.page !== d.page) { // Claudia a ete mise a jour : cette page a l'ancien code
+    sessionStorage.setItem('brouillon', brouillon)
+    return location.reload()
+  }
   langue.en = d.langue === 'en'
   Object.assign(M, { ...d, executions: new Map(d.executions.map(e => [e.id, e])), taches: new Map(d.taches.map(e => [e.id, e])), vif: '', outils: [], debut: d.echanges.length < 60 })
   dessine()

@@ -4,6 +4,7 @@ import functools
 import http.server
 import os
 import threading
+import time
 import unittest
 from unittest import mock
 
@@ -124,6 +125,20 @@ class Pages(AvecServeur):
             attends(lambda: self.js(f'!document.querySelector("[aria-label=\'Supprimer {n}\']")'))
         self.assertEqual((x.lis()['skills'], x.lis()['serveurs']), ({}, {}))
         self.assertIsNone(self.js('window.pirate'))
+        self.propre()
+
+    def test_mise_a_jour(self):
+        "Une page ouverte pendant une mise a jour se recharge, sans perdre la question en cours."
+        self.ouvre(f'http://127.0.0.1:{self.port}/?cle={self.s.cle}')
+        self.montre('Que fait-on')
+        self.js('(z => { window.ancienne = 1; z.value = "ma question"; z.dispatchEvent(new InputEvent("input")) })(document.querySelector(".saisie textarea"))')
+        with mock.patch('claudia.serveur._page', lambda: 'nouvelle'):
+            time.sleep(1)  # le flux est ouvert
+            self.s.fini = True  # le coeur redemarre : les flux se ferment
+            self.c.bus.dit('rien')
+            time.sleep(.3)
+            self.s.fini = False
+            attends(lambda: self.js('!window.ancienne && document.querySelector(".saisie textarea")?.value === "ma question"'))
         self.propre()
 
     def test_landing(self):
