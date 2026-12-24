@@ -20,7 +20,7 @@ _verrou, _cache = threading.Lock(), {'t': 0, 'cle': None, 'L': []}
 
 
 def plat(x):
-    x = unicodedata.normalize('NFD', x.lower())
+    x = unicodedata.normalize('NFD', x.lower().replace('œ', 'oe').replace('æ', 'ae'))
     return re.sub(r'[^a-z0-9]+', ' ', ''.join(c for c in x if not unicodedata.combining(c))).strip()
 
 

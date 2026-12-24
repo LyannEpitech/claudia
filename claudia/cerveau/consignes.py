@@ -33,6 +33,16 @@ def retiens(x):
     garde_memoire((memoire() + '\n- ' + ' '.join(x.split())[:500]).strip())
 
 
+def oublie(x):
+    "Retire de la memoire la ligne qui parle de x. Renvoie la ligne retiree."
+    k, L = projets.plat(x), memoire().split('\n')
+    V = [l for l in L if k and k in projets.plat(l)]
+    if len(V) != 1:
+        raise ValueError('plusieurs lignes correspondent, sois plus précis : ' + ' ; '.join(V[:6]) if V else 'rien de tel en mémoire')
+    garde_memoire('\n'.join(l for l in L if l != V[0]))
+    return V[0].lstrip('- ')
+
+
 def consignes(dossier=None, tache=False):
     x = Path(__file__).with_name('consignes.md').read_text(encoding='utf8').replace('{langue}', config.tr('français', 'anglais (English)'))
     if tache:

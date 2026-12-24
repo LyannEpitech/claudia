@@ -34,7 +34,7 @@ class Taches:
             if len(self.L) >= EN_MEME_TEMPS:
                 raise ValueError(tr(f'{EN_MEME_TEMPS} tâches tournent déjà.', f'{EN_MEME_TEMPS} tasks are already running.'))
             i = self.c.base.ajoute('taches', t=time.time(), projet=str(dossier), consigne=consigne, etat='en cours')
-            t = self.L[i] = {'id': i, 'dossier': dossier, 'consigne': consigne, 'arret': False, 's': None, 'etape': ''}
+            t = self.L[i] = {'id': i, 'dossier': dossier, 'consigne': consigne, 'arret': False, 's': None, 'etape': '', 'dit': ''}
         self._montre(i)
         threading.Thread(target=self._mene, args=(t,), daemon=True).start()
         return i
@@ -57,6 +57,7 @@ class Taches:
                 quoi, x = s.file.get(timeout=OUTIL_MAX)
                 if quoi == 'texte':
                     morceaux.append(x)
+                    t['dit'] = ''.join(morceaux)
                 elif quoi == 'usage':
                     act.recoit(quoi, x)
                     morceaux = []  # seul compte le dernier message
@@ -99,6 +100,15 @@ class Taches:
         self.c.notifie(debut.strip(), P[0] if P else '')
         if etat == 'finie' and d.fiche():
             self.c.fiche(*d.fiche())
+
+    def detail(self, i):
+        "Tout sur une tache : consigne entiere, ce qu'elle a fait, ce qu'elle dit, ce qu'elle attend, son compte rendu."
+        L = self.c.base.lis('select * from taches where id=?', i)
+        if not L:
+            raise ValueError(tr(f'Aucune tâche {i}.', f'No task {i}.'))
+        x, t = L[0], self.L.get(i) or {}
+        A = self.c.base.lis('select id,t,outil,resume,decision,ok from activite where origine=? and t>=? order by id desc limit 300', f'tache {i}', x['t'])
+        return {**x, 'etape': t.get('etape', ''), 'dit': t.get('dit', ''), 'attend': [q['phrase'] for q in self.c.droits.en_attente(f'tache {i}')] if t else [], 'actions': A[::-1]}
 
     def arrete(self, i):
         t = self.L.get(i)

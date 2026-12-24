@@ -6,7 +6,7 @@ import subprocess
 import sys
 import time
 
-from claudia import __version__, client, config, services, systeme
+from claudia import __version__, client, config, installation, services, systeme
 from claudia.config import tr
 
 ANGLAIS = {'start': 'demarrer', 'stop': 'arreter', 'status': 'etat', 'open': 'ouvrir', 'ask': 'demander', 'say': 'dire', 'talk': 'parler', 'install': 'installer', 'doctor': 'diagnostic', 'shortcut': 'raccourci', 'restart': 'relancer'}
@@ -50,27 +50,16 @@ def coeur(chemin, d):
     return r
 
 
-ETAPES = {
-    'dependances': (('Bibliothèques Python, depuis pypi.org (environ 450 Mo une fois installées)', 'Python libraries, from pypi.org (about 450 MB once installed)'),
-                    lambda: [systeme.python(), '-m', 'pip', 'install', '-r', str(config.RACINE / 'requirements.txt')]),
-    'voix': (('Voix Piper, depuis huggingface.co (environ 63 Mo)', 'Piper voice, from huggingface.co (about 63 MB)'),
-             lambda: [systeme.python(), '-m', 'piper_tts.download_voices', config.VOIX[config.langue()], '--download-dir', config.chemin('modeles')]),
-    'whisper': (('Modèle de transcription Whisper small, depuis huggingface.co (environ 465 Mo)', 'Whisper small transcription model, from huggingface.co (about 465 MB)'),
-                lambda: [systeme.python(), '-c', f"from faster_whisper import download_model; download_model({config.lis('whisper')!r})"]),
-}
-
-
 def installer(etape=None):
     "Chaque telechargement est annonce et demande un oui. Une etape nommee est un accord."
-    os.makedirs(config.chemin('modeles'), exist_ok=True)
-    for n, (texte, c) in ETAPES.items():
+    for n in installation.ETAPES:
         if etape and n != etape:
             continue
-        print(tr(*texte))
+        print(installation.annonce(n))
         if not etape and input(tr('Télécharger ? (oui/non) ', 'Download? (yes/no) ')).strip().lower() not in ('oui', 'o', 'yes', 'y'):
             print(tr('Étape passée.', 'Step skipped.'))
             continue
-        if subprocess.run(c(), cwd=config.RACINE).returncode:
+        if subprocess.run(installation.commande(n), cwd=config.RACINE).returncode:
             dit(tr('Échec de cette étape.', 'This step failed.'), 1)
     print(tr('Terminé. « claudia diagnostic » dit ce qui manque.', 'Done. "claudia doctor" lists what is missing.'))
 
@@ -149,8 +138,8 @@ def main(a=None):
     elif n == 'parler':
         coeur('/api/parler', {'bascule': True})
     elif n == 'installer':
-        if r and r[0] not in ETAPES:
-            p.error(' '.join(ETAPES))
+        if r and r[0] not in installation.ETAPES:
+            p.error(' '.join(installation.ETAPES))
         installer(*r[:1])
     elif n == 'diagnostic':
         diagnostic()

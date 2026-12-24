@@ -41,6 +41,14 @@ Pour parler : le bouton du dashboard, la touche à gauche du 1 maintenue, `claud
 
 Ces ordres sont immédiats, sans Claude : *lance les tests, passe sur le projet X, état du projet, rappelle-moi dans 10 minutes de…, prends note…, quelle heure est-il, répète, stop, mode lecture seule, coupe le micro.*
 
+## Elle se pilote elle-même
+
+Tout ce que fait le dashboard, Claudia peut le faire quand tu le lui demandes : lire le détail d'une tâche de fond en cours, l'arrêter, changer un réglage, relancer sa voix, retrouver ce qui s'est dit, effacer la conversation, chercher ce qui ne va pas.
+
+« Comment je fais pour… ? » : elle lit sa propre documentation (`claudia/manuel/`, la même que la page **Aide**) avant de répondre, puis ouvre la bonne page. Les tests vérifient que les réglages, les commandes, les ordres vocaux et les principaux boutons cités existent.
+
+Ce qui élargit ses pouvoirs (mode plus permissif, garde-fou retiré, micro ouvert, nouvelle commande de projet, téléchargement) demande ton accord dans tous les modes dès que la demande passe par Claude.
+
 ## Permissions
 
 | Mode | Ce qui se passe |
@@ -87,7 +95,7 @@ L'image part avec ta phrase quand elle parle de l'écran, sans aller-retour. Sou
 - Le texte de tes demandes, et les fichiers que Claude lit, vont à Anthropic avec ton compte. Aucun autre service, aucune statistique.
 - Une image de l'écran part à Anthropic avec tout ce qui est visible, quand ta question porte dessus. Elle n'est pas écrite sur le disque.
 - Le dashboard n'écoute que sur `127.0.0.1` et demande une clé locale.
-- Tout est dans `~/.local/share/claudia` (Windows : `%LOCALAPPDATA%\Claudia`) : conversation, notes, réglages, mémoire. L'activité de plus de 90 jours s'efface.
+- Tout est dans `~/.local/share/claudia` (Windows : `%LOCALAPPDATA%\Claudia`) : conversation, notes, réglages, mémoire. Conversation, activité et tâches de plus de 60 jours s'effacent.
 
 ## Mesures
 
@@ -115,6 +123,7 @@ bulle à l'écran ────────────────┘           
 | `claudia/cerveau/` | session Claude, permissions, consignes, outils |
 | `claudia/projets.py`, `executions.py`, `taches.py` | projets, commandes, travail de fond |
 | `claudia/voix/`, `affichage/` | micro, transcription, voix ; bulle, dessins, capture de l'écran |
+| `claudia/manuel/` | documentation, lue par la page Aide et par Claudia |
 | `claudia/regard.py` | ce que Claudia voit, et où elle dessine |
 | `claudia/page/` | dashboard, sans étape de construction |
 | `site/` | page de présentation, statique |

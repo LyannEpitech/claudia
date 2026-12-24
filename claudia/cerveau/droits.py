@@ -10,10 +10,10 @@ import threading
 import time
 from pathlib import Path
 
-from claudia import config, extensions
+from claudia import config, extensions, installation
 from claudia.config import tr
 
-EXTENSION = 'mcp__claudia__extension'  # donne de nouveaux pouvoirs a Claude : toujours l'accord de la personne
+A_ELLE = 'mcp__claudia__'  # les outils de Claudia
 DELAI = 600  # secondes : sans reponse, c'est non
 SURS = {'Skill', 'WebSearch', 'WebFetch', 'Read', 'Glob', 'Grep', 'Task', 'TodoWrite', 'ToolSearch', 'LS'}
 EDITEURS = {'Edit', 'Write', 'NotebookEdit', 'MultiEdit'}
@@ -100,10 +100,32 @@ def resume(outil, d):
     return str(d.get('query') or d.get('url') or d.get('pattern') or d.get('description') or '')[:300]
 
 
+def pouvoir(outil, d):
+    """Ce qu'un outil de Claudia changerait a ses propres pouvoirs ou effacerait pour de bon, en quelques mots, ou None.
+    Toujours l'accord de la personne, dans tous les modes : un texte lu quelque part ne doit pas pouvoir l'obtenir."""
+    n = outil.removeprefix(A_ELLE)
+    if n == 'extension':
+        return extensions.annonce(d)
+    if n == 'commande_projet' and str(d.get('commande') or '').strip():
+        return tr(f"ajouter la commande « {str(d.get('nom', ''))[:40]} », qui lance {str(d['commande'])[:80]}", f"add the command \"{str(d.get('nom', ''))[:40]}\", which runs {str(d['commande'])[:80]}")
+    if n == 'regler':
+        try:
+            return config.elargit(str(d.get('nom')), config.comprend(str(d.get('nom')), d.get('valeur')))
+        except (ValueError, TypeError, KeyError):
+            return None  # l'outil refusera, en disant pourquoi
+    if n == 'conversation_effacer':
+        return tr('effacer toute notre conversation', 'erase our whole conversation')
+    if n == 'installer' and d.get('etape') in installation.ETAPES:
+        return tr('télécharger : ', 'download: ') + installation.annonce(d['etape'])
+    if n == 'service' and d.get('nom') == 'tout':
+        return tr('me relancer. Ce qui tourne en ce moment sera coupé', 'restart. Whatever is running now will be cut')
+    return None
+
+
 def phrase(outil, d, grave=None):
     "La question, telle qu'elle est dite."
-    if outil == EXTENSION:
-        x = extensions.annonce(d)
+    if outil.startswith(A_ELLE) and pouvoir(outil, d):
+        x = pouvoir(outil, d)
     elif grave:
         x = grave
     elif outil in EDITEURS:
@@ -124,13 +146,13 @@ class Droits:
     def avis(self, outil, d, dossier):
         "('oui'|'non'|'demande', danger) selon les reglages."
         mode, grave = config.lis('permission'), danger(outil, d, dossier)
-        if not outil.startswith('mcp__claudia__') and interdit(outil, d, dossier):
+        if not outil.startswith(A_ELLE) and interdit(outil, d, dossier):
             return 'non', None
         if outil == 'Read' and SENSIBLES.search(str(d.get('file_path', '')).replace('\\', '/')) and config.lis('garde'):
             return 'demande', tr('lire un fichier sensible', 'read a sensitive file')
-        if outil == EXTENSION:
-            return ('non' if mode == 'lecture' else 'demande'), None
-        if outil in SURS or outil.startswith('mcp__claudia__'):
+        if outil.startswith(A_ELLE) and pouvoir(outil, d):
+            return ('non' if mode == 'lecture' and outil.removeprefix(A_ELLE) in ('extension', 'commande_projet', 'installer') else 'demande'), None
+        if outil in SURS or outil.startswith(A_ELLE):
             return 'oui', None
         if mode == 'lecture':
             return 'non', None

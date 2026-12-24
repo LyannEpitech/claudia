@@ -19,7 +19,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from claudia import config, extensions, projets, systeme
+from claudia import config, extensions, manuel, projets, systeme
 from claudia.cerveau import consignes, modeles
 from claudia.config import tr
 
@@ -55,11 +55,7 @@ def _page():
 def _reglages(c, d):
     if 'projet' in d:
         raise ValueError('projet')
-    config.change(**d)
-    c.reglages_changes()
-    if 'regard' in d:
-        threading.Thread(target=c.regle_regard, daemon=True).start()
-    return config.tout()
+    return c.regle(**d)
 
 
 def _ferme_regard(c):
@@ -115,14 +111,6 @@ def _memoire(c, d):
     c.ligne.prepare()
 
 
-def _oublie(c, d):
-    with c.base.verrou:
-        c.base.c.execute('delete from echanges')
-        c.base.c.commit()
-    c.ligne.signature = None
-    c.ligne.prepare()
-
-
 def _extension(c, d):
     "Toutes les actions de la page Extensions."
     a, genre, nom = d['action'], str(d.get('genre', '')), str(d.get('nom', ''))
@@ -161,6 +149,8 @@ GETS = {
     '/api/execution': lambda c, q: c.executions.sortie(int(q['id'])),
     '/api/executions': lambda c, q: {'L': c.base.lis('select id,t,fin,projet,nom,commande,code,verdict from executions order by id desc limit 60')},
     '/api/activite': lambda c, q: {'L': c.activite(int(q['avant']) if q.get('avant') else None)},
+    '/api/tache': lambda c, q: c.taches.detail(int(q['id'])),
+    '/api/aide': lambda c, q: {'L': manuel.chapitres()},
     '/api/memoire': lambda c, q: {'texte': consignes.memoire()},
     '/api/modeles': lambda c, q: {'L': modeles.liste()},
     '/api/extensions': lambda c, q: c.extensions(),
@@ -192,8 +182,9 @@ POSTS = {
     '/api/note': _note,
     '/api/rappel': _rappel,
     '/api/memoire': _memoire,
-    '/api/oublier': _oublie,
+    '/api/oublier': lambda c, d: c.oublie_conversation(),
     '/api/service': _service,
+    '/api/installer': lambda c, d: c.installation.lance(str(d['etape'])),
     '/api/extension': _extension,
     '/api/outil': lambda c, d: {'r': c.outil(str(d['nom']), d.get('a') or {}, str(d.get('origine', 'conversation')))},
 }
@@ -231,7 +222,7 @@ class Demande(BaseHTTPRequestHandler):
         u = urlsplit(self.path)
         q = {k: v[0] for k, v in parse_qs(u.query).items()}
         if u.path == '/' and q.get('cle') and self.headers.get('Host') in self.server.hotes and hmac.compare_digest(q['cle'].encode(), self.server.cle.encode()):
-            vue = q.get('vue', '') if re.fullmatch(r'[a-z]{0,12}', q.get('vue', '')) else ''
+            vue = q.get('vue', '') if re.fullmatch(r'[a-z]{0,12}(?:/[a-z0-9]{1,20})?', q.get('vue', '')) else ''
             return self.repond(HTTPStatus.SEE_OTHER, Location='/' + (f'#{vue}' if vue else ''), Set_Cookie=f'{self.server.temoin}={self.server.cle}; Path=/; HttpOnly; SameSite=Strict')
         if not self.permis():
             return self.repond(HTTPStatus.FORBIDDEN, tr('Ouvre le dashboard avec « claudia ouvrir ».', 'Open the dashboard with "claudia open".').encode('utf8'), 'text/plain; charset=utf-8')
